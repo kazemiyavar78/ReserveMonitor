@@ -37,6 +37,14 @@ templ tvSettingsPanel(takhsisList []string, settings handler.DisplaySettings) {
 			<input type="hidden" name="hide_finished_reserves" x-model="settings.hide_finished_reserves"/>
 			<input type="hidden" name="website_address" x-model="settings.website_address"/>
 			<input type="hidden" name="ticker_interval_seconds" x-model="settings.ticker_interval_seconds"/>
+			<input type="hidden" name="display_mode" x-model="settings.display_mode"/>
+			<div>
+				<label class="block text-xs font-semibold mb-1">نمایش این مانیتور بر اساس (بعد از ذخیره اعمال می‌شود)</label>
+				<select class="w-full border border-slate-300 rounded-lg p-2 text-sm" x-model="settings.display_mode">
+					<option value="specialty">تخصص</option>
+					<option value="department">بخش</option>
+				</select>
+			</div>
 			<template x-for="spec in settings.hidden_specialties" :key="spec">
 				<input type="hidden" name="hidden_specialties" :value="spec"/>
 			</template>

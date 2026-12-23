@@ -6,18 +6,20 @@ import (
 )
 
 // tvTable renders the schedule table wrapper with header and body.
-templ tvTable(reserves []handler.ReserveModel, takhsisList []string, now string, settings handler.DisplaySettings) {
+templ tvTable(reserves []handler.ReserveModel, columns []string, now string, settings handler.DisplaySettings) {
 	<div id="tv-table-wrap" class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden rounded-2xl border border-cyan-100 shadow-md bg-white">
 		<table class="w-full table-fixed border-separate border-spacing-0">
 			<thead class="sticky top-0 z-20">
 				<tr class="bg-gradient-to-l from-cyan-700 to-teal-700 text-white">
 					<th class="p-1 text-center font-bold text-[10px] md:text-xs sticky right-0 bg-gradient-to-l from-cyan-700 to-teal-700 z-30 border border-cyan-600 w-20 md:w-24">روز/شیفت</th>
-					for _, takhsis := range takhsisList {
+					for _, column := range columns {
 						<th
 							class="p-1 text-center font-bold text-[10px] md:text-xs border border-cyan-600 break-words leading-4"
-							data-speciality={ takhsis }
+							if settings.DisplayMode != handler.DisplayModeDepartment {
+								data-speciality={ column }
+							}
 						>
-							{ takhsis } 
+							{ column } 
 						</th>
 					}
 				</tr>
@@ -30,17 +32,19 @@ templ tvTable(reserves []handler.ReserveModel, takhsisList []string, now string,
 								<div class={ shiftPillClass(row.ShiftPart) }>{ row.ShiftPart }</div>
 								<div class="text-[10px] md:text-xs leading-4">{ row.Date }</div>
 							</td>
-							for _, takhsis := range takhsisList {
+							for _, column := range columns {
 								<td
 									class="p-1 border border-slate-200 align-top"
-									data-speciality={ takhsis }
+									if settings.DisplayMode != handler.DisplayModeDepartment {
+										data-speciality={ column }
+									}
 								>
 									for _, reserve := range reserves {
-										if reserve.Speciality == takhsis && reserve.ReserveDate == row.Date && isReserveInShift(reserve, row.ShiftPart) {
-											@doctorCard(reserve, now, settings.HideReserveStats)
+										if reserve.Column == column && reserve.ReserveDate == row.Date && isReserveInShift(reserve, row.ShiftPart) {
+											@doctorCard(reserve, now, settings)
 										}
 									}
-									if !hasReserveForCell(reserves, takhsis, row.Date, row.ShiftPart) {
+									if !hasReserveForCell(reserves, column, row.Date, row.ShiftPart) {
 										@emptyCell()
 									}
 								</td>
@@ -54,13 +58,16 @@ templ tvTable(reserves []handler.ReserveModel, takhsisList []string, now string,
 }
 
 // doctorCard renders a doctor reserve card inside a table cell.
-templ doctorCard(reserve handler.ReserveModel, now string, hideStats bool) {
+templ doctorCard(reserve handler.ReserveModel, now string, settings handler.DisplaySettings) {
 	<div class={ reserveCardClass(reserve) }>
 		<div class="font-bold text-slate-800 text-[10px] leading-4 text-center break-words">{ reserve.DoctorFullName }</div>
+		if settings.DisplayMode == handler.DisplayModeDepartment {
+			<div class="text-[9px] md:text-[10px] text-cyan-800 text-center break-words">{ reserve.Speciality }</div>
+		}
 		<div class="mt-0.5 text-[9px] md:text-[10px] text-slate-700 text-center">
 			{ reserveTimeLabel(reserve) }
 		</div>
-		<div class={ reserveStatsClass(hideStats) }>
+		<div class={ reserveStatsClass(settings.HideReserveStats) }>
 			// <span class="px-1 py-0.5 rounded bg-white/80 border border-slate-200 text-slate-700">ف: { fmt.Sprintf("%d", reserve.ReserveCount) }</span>
 			// <span class="px-1 py-0.5 rounded bg-white/80 border border-slate-200 text-slate-700">ک: { fmt.Sprintf("%d", reserve.ReserveMaxCount) }</span>
 			<span class={ remainingBadgeClass(reserve) }>باقی‌مانده: { fmt.Sprintf("%d", reserveRemainingSlots(reserve)) }</span>

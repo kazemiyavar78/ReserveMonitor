@@ -139,6 +139,7 @@ func parseDisplaySettingsRequest(c *gin.Context) (handler.DisplaySettings, error
 		}
 	}
 	body.WebsiteAddress = c.PostForm("website_address")
+	body.DisplayMode = c.PostForm("display_mode")
 	if v := c.PostForm("ticker_interval_seconds"); v != "" {
 		if parsed, err := strconv.Atoi(v); err == nil {
 			body.TickerIntervalSeconds = parsed
@@ -239,6 +240,7 @@ func setupRouter(state *clinicState, staticDir string) *gin.Engine {
 			"website_address":         s.WebsiteAddress,
 			"ticker_messages":         s.TickerMessages,
 			"ticker_interval_seconds": s.TickerIntervalSeconds,
+			"display_mode":            s.DisplayMode,
 			"client_ip":               ip,
 		})
 	})
@@ -270,6 +272,7 @@ func setupRouter(state *clinicState, staticDir string) *gin.Engine {
 			"website_address":         saved.WebsiteAddress,
 			"ticker_messages":         saved.TickerMessages,
 			"ticker_interval_seconds": saved.TickerIntervalSeconds,
+			"display_mode":            saved.DisplayMode,
 			"client_ip":               c.ClientIP(),
 			"target_ip":               targetIP,
 		})
@@ -321,11 +324,12 @@ func setupRouter(state *clinicState, staticDir string) *gin.Engine {
 		ip := c.ClientIP()
 		displaySettings := handler.GetDisplaySettingsForIP(ip)
 		settingsB64 := components.EncodeSettingsB64(displaySettings)
+		reserveMap, columns := handler.ArrangeColumns(reserveMap, displaySettings)
 		if displaySettings.HideFinishedReserves {
 			reserveMap = filterFinishedReserves(reserveMap)
 		}
 
-		component := components.Index(reserveMap, shiftsNames, takhsisList, Now, displaySettings, settingsB64, ip, clinicName)
+		component := components.Index(reserveMap, shiftsNames, takhsisList, columns, Now, displaySettings, settingsB64, ip, clinicName)
 		component.Render(c.Request.Context(), c.Writer)
 	})
 

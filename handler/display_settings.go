@@ -2,10 +2,7 @@ package handler
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
-	"sync"
 	"unicode/utf8"
 )
 
@@ -29,25 +26,9 @@ type DisplaySettings struct {
 	TickerMessages []string `json:"ticker_messages"`
 	// TickerIntervalSeconds فاصله زمانی تعویض هر پیام نوار تبلیغاتی (ثانیه).
 	TickerIntervalSeconds int `json:"ticker_interval_seconds"`
+	// DisplayMode ستون‌های جدول را مشخص می‌کند: تخصص یا بخش.
+	DisplayMode string `json:"display_mode"`
 }
-
-// مسیر فایل کش تنظیمات (کلید = IP)؛ در شروع برنامه نسبت به پوشه exe تنظیم می‌شود.
-var displaySettingsFile = filepath.Join("cache", "display_settings.json")
-
-// SetCacheDir پوشه کش را مشخص می‌کند تا فایل تنظیمات کنار فایل اجرایی باشد، نه cwd.
-func SetCacheDir(cacheDir string) {
-	displaySettingsMu.Lock()
-	defer displaySettingsMu.Unlock()
-	displaySettingsFile = filepath.Join(cacheDir, "display_settings.json")
-	settingsLoaded = false
-	displaySettingsDB = nil
-}
-
-var (
-	displaySettingsMu sync.Mutex
-	displaySettingsDB map[string]DisplaySettings
-	settingsLoaded    bool
-)
 
 // DefaultDisplaySettings مقدار پیش‌فرض قبل از هر شخصی‌سازی را برمی‌گرداند.
 func DefaultDisplaySettings() DisplaySettings {
@@ -61,88 +42,8 @@ func DefaultDisplaySettings() DisplaySettings {
 		WebsiteAddress:        "",
 		TickerMessages:        []string{"به درمانگاه خوش آمدید.", "برای نوبت‌دهی آنلاین به سایت درمانگاه مراجعه کنید."},
 		TickerIntervalSeconds: 6,
+		DisplayMode:           DisplayModeSpecialty,
 	}
-}
-
-// loadDisplaySettingsFromDisk یک‌بار فایل JSON را به حافظه می‌خواند.
-func loadDisplaySettingsFromDisk() {
-	displaySettingsMu.Lock()
-	defer displaySettingsMu.Unlock()
-	if settingsLoaded {
-		return
-	}
-	displaySettingsDB = make(map[string]DisplaySettings)
-	data, err := os.ReadFile(displaySettingsFile)
-	if err != nil {
-		settingsLoaded = true
-		return
-	}
-	// حذف BOM در ابتدای فایل تا پارس JSON روی ویندوز/ویرایشگرهای مختلف پایدار بماند.
-	data = bytesTrimUTF8BOM(data)
-	_ = json.Unmarshal(data, &displaySettingsDB)
-	// اگر داده خراب‌کدگذاری شده باشد، همان ابتدا ترمیم می‌کنیم و نسخه سالم را دوباره ذخیره می‌کنیم.
-	if sanitizeDisplaySettingsMapLocked() {
-		_ = saveDisplaySettingsToDiskLocked()
-	}
-	settingsLoaded = true
-}
-
-// bytesTrimUTF8BOM ورودی بایت فایل را می‌گیرد و اگر BOM ابتدای UTF-8 داشت حذف می‌کند.
-// ورودی: data به صورت []byte. خروجی: همان داده بدون BOM.
-func bytesTrimUTF8BOM(data []byte) []byte {
-	if len(data) >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
-		return data[3:]
-	}
-	return data
-}
-
-// saveDisplaySettingsToDiskLocked نقشه IP→تنظیمات را روی دیسک می‌نویسد؛ باید mutex گرفته شده باشد.
-func saveDisplaySettingsToDiskLocked() error {
-	dir := filepath.Dir(displaySettingsFile)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(displaySettingsDB, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(displaySettingsFile, data, 0644)
-}
-
-// GetDisplaySettingsForIP تنظیمات ذخیره‌شده برای ip را بعد از نرمال‌سازی برمی‌گرداند؛ اگر نبود، پیش‌فرض.
-func GetDisplaySettingsForIP(ip string) DisplaySettings {
-	loadDisplaySettingsFromDisk()
-	displaySettingsMu.Lock()
-	defer displaySettingsMu.Unlock()
-	stored, ok := displaySettingsDB[ip]
-	if !ok {
-		return DefaultDisplaySettings()
-	}
-	out := stored
-	normalizeDisplaySettings(&out)
-	return out
-}
-
-// GetIPSettings همه تنظیمات ذخیره‌شده را برمی‌گرداند.
-func GetIPSettings() map[string]DisplaySettings {
-	loadDisplaySettingsFromDisk()
-	return displaySettingsDB
-}
-
-// SaveDisplaySettingsForIP تنظیمات را اعتبارسنجی می‌کند، برای ip ذخیره و روی دیسک می‌نویسد.
-func SaveDisplaySettingsForIP(ip string, s DisplaySettings) (DisplaySettings, error) {
-	normalizeDisplaySettings(&s)
-	loadDisplaySettingsFromDisk()
-	displaySettingsMu.Lock()
-	defer displaySettingsMu.Unlock()
-	if displaySettingsDB == nil {
-		displaySettingsDB = make(map[string]DisplaySettings)
-	}
-	displaySettingsDB[ip] = s
-	if err := saveDisplaySettingsToDiskLocked(); err != nil {
-		return s, err
-	}
-	return s, nil
 }
 
 // MarshalDisplaySettingsJSON ساختار را پس از نرمال‌سازی به JSON تبدیل می‌کند (برای embed یا پاسخ API).
@@ -154,6 +55,9 @@ func MarshalDisplaySettingsJSON(s DisplaySettings) ([]byte, error) {
 
 // normalizeDisplaySettings مقادیر را در محدوده امن برای UI و تایمر قرار می‌دهد.
 func normalizeDisplaySettings(s *DisplaySettings) {
+	if s.DisplayMode != DisplayModeDepartment {
+		s.DisplayMode = DisplayModeSpecialty
+	}
 	if s.TableStretch < 0 {
 		s.TableStretch = 0
 	}
@@ -198,22 +102,6 @@ func normalizeDisplaySettings(s *DisplaySettings) {
 	if s.TickerIntervalSeconds > 30 {
 		s.TickerIntervalSeconds = 30
 	}
-}
-
-// sanitizeDisplaySettingsMapLocked همه تنظیمات موجود در map را نرمال و ترمیم می‌کند.
-// ورودی: داده سراسری displaySettingsDB (با mutex گرفته‌شده). خروجی: true اگر تغییری اعمال شده باشد.
-func sanitizeDisplaySettingsMapLocked() bool {
-	changed := false
-	for ip, entry := range displaySettingsDB {
-		before, _ := json.Marshal(entry)
-		normalizeDisplaySettings(&entry)
-		after, _ := json.Marshal(entry)
-		if string(before) != string(after) {
-			displaySettingsDB[ip] = entry
-			changed = true
-		}
-	}
-	return changed
 }
 
 // repairCommonMojibake رشته خراب‌شده رایج (مثل Ã, Ø, Ù) را به متن فارسی/عربی درست تبدیل می‌کند.

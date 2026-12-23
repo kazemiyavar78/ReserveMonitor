@@ -15,6 +15,7 @@ templ ListSettings(ips map[string]handler.DisplaySettings) {
 			<thead class="bg-slate-100">
 				<tr>
 					<th class="p-2 border">IP</th>
+					<th class="p-2 border">نمایش</th>
 					<th class="p-2 border">TableStretch</th>
 					<th class="p-2 border">FontScale</th>
 					<th class="p-2 border">Refresh</th>
@@ -32,6 +33,12 @@ templ ListSettings(ips map[string]handler.DisplaySettings) {
 				<tr class="align-top">
 					<form hx-put={ "/api/display-settings?target_ip=" + ip } hx-swap="none">
 						<td class="p-2 border font-mono">{ ip }</td>
+						<td class="p-2 border">
+							<select class="border rounded p-1" name="display_mode">
+								<option value="specialty" selected?={ ipSettings.DisplayMode != handler.DisplayModeDepartment }>تخصص</option>
+								<option value="department" selected?={ ipSettings.DisplayMode == handler.DisplayModeDepartment }>بخش</option>
+							</select>
+						</td>
 						<td class="p-2 border"><input class="w-20 border rounded p-1" type="number" min="0" max="100" name="table_stretch" value={ strconv.Itoa(ipSettings.TableStretch) }/></td>
 						<td class="p-2 border"><input class="w-20 border rounded p-1" type="number" min="0.65" max="1.6" step="0.05" name="font_scale" value={ strconv.FormatFloat(ipSettings.FontScale, 'f', 2, 64) }/></td>
 						<td class="p-2 border"><input class="w-20 border rounded p-1" type="number" name="refresh_minutes" value={ strconv.Itoa(ipSettings.RefreshMinutes) }/></td>

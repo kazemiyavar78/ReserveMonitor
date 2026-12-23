@@ -64,4 +64,4 @@ templ generate
 - `database/` — اتصال SQL Server و نام دیتابیس دوره
 - `components/` — قالب‌های templ
 - `static/` — فایل‌های CSS/JS
-- `cache/` — تنظیمات نمایش هر IP
+- `cache/settings.db` — تنظیمات نمایش هر IP (SQLite). اگر `display_settings.json` قدیمی آنجا باشد، یک بار وارد می‌شود. هر مانیتور می‌تواند ستون‌ها را بر اساس «تخصص» یا «بخش» نشان دهد (از پنل تنظیمات).

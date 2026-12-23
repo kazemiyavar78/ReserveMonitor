@@ -51,10 +51,10 @@ func isReserveInShift(reserve handler.ReserveModel, shiftPart string) bool {
 	return strings.HasSuffix(reserve.ShiftName, shiftPart)
 }
 
-// hasReserveForCell اگر برای آن تخصص، تاریخ و شیفت حداقل یک پزشک باشد true برمی‌گرداند.
-func hasReserveForCell(reserves []handler.ReserveModel, speciality, date, shiftPart string) bool {
+// hasReserveForCell اگر برای آن ستون، تاریخ و شیفت حداقل یک پزشک باشد true برمی‌گرداند.
+func hasReserveForCell(reserves []handler.ReserveModel, column, date, shiftPart string) bool {
 	for _, reserve := range reserves {
-		if reserve.Speciality == speciality && reserve.ReserveDate == date && isReserveInShift(reserve, shiftPart) {
+		if reserve.Column == column && reserve.ReserveDate == date && isReserveInShift(reserve, shiftPart) {
 			return true
 		}
 	}

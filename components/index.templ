@@ -7,7 +7,7 @@ import (
 
 // Index صفحه اصلی برنامه هفتگی (جدول تخصص × روز/شیفت) و پنل تنظیمات TV را رندر می‌کند.
 // reserves: رزروها؛ takhsisList: ستون‌های تخصص؛ now: تاریخ «امروز» برای هایلایت؛ settings/B64/IP: شخصی‌سازی و کش.
-templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, takhsisList []string,
+templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, takhsisList []string, columns []string,
  now string, settings handler.DisplaySettings, 
  settingsB64 string, clientIP string , clinicName string) {
 	@Layout("برنامه حضوری پزشکان - طب پرداز",clinicName) {
@@ -56,7 +56,7 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 				</div>
 			</div>
 			// @tvLegend(clientIP)
-			@tvTable(reserves, takhsisList, now, settings)
+			@tvTable(reserves, columns, now, settings)
 			<div id="tv-footer" class="flex-shrink-0 mt-1 text-[10px] md:text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-2 py-1">
 				خانه خالی یعنی پزشک ندارد.
 			</div>
@@ -93,7 +93,9 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 						website_address: "",
 						ticker_messages: [],
 						ticker_interval_seconds: 6,
+						display_mode: "specialty",
 					},
+					renderedMode: "specialty",
 					// شروع اولیه: خواندن از payload و اعمال در صفحه
 					boot() {
 						this.parsePayload(settingsB64);
@@ -118,7 +120,9 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 								website_address: String(parsed.website_address || ""),
 								ticker_messages: Array.isArray(parsed.ticker_messages) ? parsed.ticker_messages : [],
 								ticker_interval_seconds: Number(parsed.ticker_interval_seconds || 6),
+								display_mode: String(parsed.display_mode || "specialty"),
 							};
+							this.renderedMode = this.settings.display_mode;
 						} catch (_) {
 							// خطای parse را نادیده می‌گیریم و پیش‌فرض را نگه می‌داریم
 						}
@@ -312,7 +316,13 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 								website_address: String(payload.website_address || ""),
 								ticker_messages: Array.isArray(payload.ticker_messages) ? payload.ticker_messages : [],
 								ticker_interval_seconds: Number(payload.ticker_interval_seconds || 6),
+								display_mode: String(payload.display_mode || "specialty"),
 							};
+							// ستون‌های جدول در سرور ساخته می‌شوند؛ پس تغییر حالت یا ذخیره در حالت بخش نیاز به بارگذاری دوباره دارد.
+							if (this.settings.display_mode !== this.renderedMode || this.renderedMode === "department") {
+								window.location.reload();
+								return;
+							}
 							this.syncToggleStatesFromSettings();
 							this.applyAll();
 							this.saveState = { ok: true, message: "تنظیمات با موفقیت ذخیره شد." };
