@@ -3,6 +3,8 @@ package handler
 
 import (
 	"database/sql"
+	"fmt"
+	"log"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,12 +27,8 @@ type ReserveModel struct {
 
 }
 
-const (
-	MorningShiftFrom   = "00:00" // شروع بازه صبح (انحصاری)
-	MorningShiftTo     = "12:00" // پایان بازه صبح
-	AfternoonShiftFrom = "12:00" // شروع بازه عصر
-	AfternoonShiftTo   = "23:59" // پایان بازه عصر
-)
+// AfternoonShiftFrom مرز دو شیفت است: قبل از آن «صبح» و از آن به بعد «عصر».
+const AfternoonShiftFrom = "14:00"
 
 // GetReserve از دیتابیس رزروهای هفته را می‌خواند، شیفت را از روی ساعت تشخیص می‌دهد و لیست مرتب‌شده برمی‌گرداند.
 // ورودی: اتصال sql.DB. خروجی: اسلایس رزروها، نقشه نام شیفت‌ها (در حال حاضر برای سازگاری API)، خطا.
@@ -52,7 +50,7 @@ func GetReserve(db *sql.DB) ([]ReserveModel, map[string][]string, error) {
 			INNER JOIN personel ps ON  ps.user_code = rv.cpez
 			INNER JOIN takhasos ts ON ts.tcode = ps.takhasos
 			WHERE
-				rv.pvaz=1 AND rv.res_dt BETWEEN ? AND ? 
+				rv.pvaz=1 AND rv.res_dt BETWEEN @p1 AND @p2
 			GROUP by cpez,res_dt,res_tm ,ts.sharh ,ps.user_name ,ps.user_famil, visit_tm ,rnobat
 			ORDER BY res_dt,res_tm
 	`, weeklyDate[0], weeklyDate[1])
@@ -74,46 +72,76 @@ func GetReserve(db *sql.DB) ([]ReserveModel, map[string][]string, error) {
 			&reserve.VisitTime,
 		)
 		if err != nil {
-			return nil, nil, err
-		}
-		reserve.Speciality = strings.TrimSpace(reserve.Speciality)
-
-		// نام روز هفته برای ساخت ShiftName مثل «یکشنبه صبح»
-		NameDay := returnDayName(reserve.ReserveDate)
-
-		// زمان خروج پزشک
-		visitTime, err := time.Parse("15:04", reserve.ReserveTime)
-		if err != nil {
-			return nil, nil, err
-		}
-		outtimeTemp := visitTime.Add(time.Duration(reserve.VisitTime) * time.Minute)
-
-		if outtimeTemp.Before(time.Now()) {
+			log.Printf("یک ردیف نوبت خوانده نشد و کنار گذاشته شد: %v", err)
 			continue
 		}
-		reserve.OutTime = outtimeTemp.Format("15:04")
-
-		if reserve.ReserveTime > MorningShiftFrom && reserve.ReserveTime < MorningShiftTo {
-			reserve.ShiftName = NameDay + " صبح"
-			if !returnShiftsNames(shiftsNames[reserve.ShiftName], reserve.ShiftName) {
-				// نگه‌داشتن نمونه تاریخ برای آن برچسب شیفت (استفاده قدیمی/سازگاری)
-				shiftsNames[reserve.ShiftName] = []string{reserve.ShiftName, reserve.ReserveDate}
-			}
-		} else if reserve.ReserveTime > AfternoonShiftFrom && reserve.ReserveTime < AfternoonShiftTo {
-			reserve.ShiftName = NameDay + " عصر"
-			if !returnShiftsNames(shiftsNames[reserve.ShiftName], reserve.ShiftName) {
-				shiftsNames[reserve.ShiftName] = []string{reserve.ShiftName, reserve.ReserveDate}
-			}
+		if err := prepareReserve(&reserve); err != nil {
+			log.Printf("نوبت %s کنار گذاشته شد: %v", reserve.DoctorFullName, err)
+			continue
 		}
+		shiftsNames[reserve.ShiftName] = []string{reserve.ShiftName, reserve.ReserveDate}
 		reserveList = append(reserveList, reserve)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
 
-	// مرتب‌سازی بر اساس نام تخصص برای ثبات نمایش ستون‌ها
-	sort.Slice(reserveList, func(i, j int) bool {
-		return reserveList[i].Speciality < reserveList[j].Speciality
-	})
+	sortReserves(reserveList)
 
 	return reserveList, shiftsNames, nil
+}
+
+// prepareReserve تاریخ و ساعت را اعتبارسنجی و یکدست می‌کند و ساعت پایان و شیفت را پر می‌کند.
+// ساعت به شکل HH:MM درمی‌آید تا مقایسه و مرتب‌سازی متنی درست باشد.
+func prepareReserve(reserve *ReserveModel) error {
+	reserve.Speciality = strings.TrimSpace(reserve.Speciality)
+	reserve.ReserveDate = strings.TrimSpace(reserve.ReserveDate)
+
+	if !validShamsiDate(reserve.ReserveDate) {
+		return fmt.Errorf("تاریخ نامعتبر %q", reserve.ReserveDate)
+	}
+	start, err := time.Parse("15:04", strings.TrimSpace(reserve.ReserveTime))
+	if err != nil {
+		return fmt.Errorf("ساعت نامعتبر %q", reserve.ReserveTime)
+	}
+	reserve.ReserveTime = start.Format("15:04")
+	reserve.OutTime = start.Add(time.Duration(reserve.VisitTime) * time.Minute).Format("15:04")
+
+	shift := "صبح"
+	if reserve.ReserveTime >= AfternoonShiftFrom {
+		shift = "عصر"
+	}
+	reserve.ShiftName = returnDayName(reserve.ReserveDate) + " " + shift
+	return nil
+}
+
+// validShamsiDate شکل yyyy/mm/dd را بررسی می‌کند تا داده خراب باعث توقف رندر جدول نشود.
+func validShamsiDate(date string) bool {
+	parts := strings.Split(date, "/")
+	if len(parts) != 3 {
+		return false
+	}
+	year, errY := strconv.Atoi(parts[0])
+	month, errM := strconv.Atoi(parts[1])
+	day, errD := strconv.Atoi(parts[2])
+	return errY == nil && errM == nil && errD == nil && year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= 31
+}
+
+// sortReserves بر اساس تاریخ، تخصص، ساعت و نام پزشک مرتب می‌کند.
+func sortReserves(list []ReserveModel) {
+	sort.SliceStable(list, func(i, j int) bool {
+		a, b := list[i], list[j]
+		if a.ReserveDate != b.ReserveDate {
+			return a.ReserveDate < b.ReserveDate
+		}
+		if a.Speciality != b.Speciality {
+			return a.Speciality < b.Speciality
+		}
+		if a.ReserveTime != b.ReserveTime {
+			return a.ReserveTime < b.ReserveTime
+		}
+		return a.DoctorFullName < b.DoctorFullName
+	})
 }
 
 // returnWeeklyDate بازه تاریخ شمسی فیلتر SQL را برمی‌گرداند [شروع، پایان].
@@ -145,15 +173,4 @@ func returnDayName(dateShamsi string) string {
 	var pt ptime.Time = ptime.Date(yearInt, ptime.Month(monthInt), dayInt, 0, 0, 0, 0, ptime.Iran())
 
 	return pt.Weekday().String()
-}
-
-// returnShiftsNames اگر shiftNameOut از قبل در آرایه باشد true برمی‌گرداند (جلوگیری از تکرار در map).
-func returnShiftsNames(shiftsNames []string, shiftNameOut string) bool {
-	for _, shiftName := range shiftsNames {
-		if shiftName == shiftNameOut {
-			return true
-		}
-	}
-
-	return false
 }

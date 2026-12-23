@@ -58,7 +58,7 @@ templ doctorCard(reserve handler.ReserveModel, now string, hideStats bool) {
 	<div class={ reserveCardClass(reserve) }>
 		<div class="font-bold text-slate-800 text-[10px] leading-4 text-center break-words">{ reserve.DoctorFullName }</div>
 		<div class="mt-0.5 text-[9px] md:text-[10px] text-slate-700 text-center">
-			{ reserve.ReserveTime } - { reserve.OutTime }
+			{ reserveTimeLabel(reserve) }
 		</div>
 		<div class={ reserveStatsClass(hideStats) }>
 			// <span class="px-1 py-0.5 rounded bg-white/80 border border-slate-200 text-slate-700">ف: { fmt.Sprintf("%d", reserve.ReserveCount) }</span>

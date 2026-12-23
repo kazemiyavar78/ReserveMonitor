@@ -2,6 +2,14 @@ package components
 
 import "reservetimeWeek/handler"
 
+// reserveTimeLabel shows only the start time when the end time is unknown (equal to start).
+func reserveTimeLabel(r handler.ReserveModel) string {
+	if r.OutTime == "" || r.OutTime == r.ReserveTime {
+		return r.ReserveTime
+	}
+	return r.ReserveTime + " - " + r.OutTime
+}
+
 // reserveCardClass receives one reserve model and returns the full card class string.
 // Input: r reserve row data. Output: Tailwind class list for doctor card container.
 func reserveCardClass(r handler.ReserveModel) string {

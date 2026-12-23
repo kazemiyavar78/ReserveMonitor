@@ -301,6 +301,7 @@ func setupRouter(state *clinicState, staticDir string) *gin.Engine {
 		}
 		reserveMap, shiftsNames, err := handler.GetReserve(db)
 		if err != nil {
+			log.Printf("خواندن برنامه پزشکان ناموفق بود: %v", err)
 			state.invalidateIf(db)
 			writeUnavailablePage(c)
 			return
