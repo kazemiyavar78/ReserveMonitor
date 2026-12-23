@@ -1,0 +1,23 @@
+package components
+
+// tvLegend renders the top info card and color legend.
+templ tvLegend(clientIP string) {
+	<div id="tv-top" class="flex-shrink-0 mb-1">
+		<div class="bg-white/95 border border-cyan-100 rounded-2xl p-3 shadow-sm backdrop-blur">
+			<div class="flex flex-wrap items-start justify-between gap-2">
+				<div>
+					<h1 class="text-sm md:text-base font-extrabold text-cyan-800">برنامه هفتگی پزشکان</h1>
+					<p class="mt-1 text-[11px] md:text-xs text-slate-600">ستون‌ها تخصص هستند. سطرها روز و شیفت را نشان می‌دهند.</p>
+				</div>
+				<div class="text-[10px] md:text-xs text-slate-500 bg-slate-100 rounded-lg px-2 py-1">
+					شخصی‌سازی برای این دستگاه: <span class="font-mono text-cyan-700" x-text="clientIP"></span>
+				</div>
+			</div>
+			<div class="mt-2 flex flex-wrap gap-1 text-[10px] md:text-[11px]">
+				<span class="px-3 py-1 rounded-full bg-cyan-100 text-cyan-800">صبح: قبل از ظهر</span>
+				<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">عصر: بعد از ظهر</span>
+				<span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800">قرمز: امروز</span>
+			</div>
+		</div>
+	</div>
+}

@@ -1,0 +1,22 @@
+package components
+
+// Layout قالب HTML پایه (RTL، Tailwind، نوار بالا)؛ children همان محتوای صفحه است.
+templ Layout(title, clinicName string) {
+	<!DOCTYPE html>
+	<html lang="fa" dir="rtl">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>{ title }</title>
+			<!-- کتابخانه Tailwind در مرورگر -->
+			<script src="/static/js/tailwind.js"></script>
+		</head>
+		<body class="bg-slate-50 min-h-screen text-slate-800">
+			<main class="w-full">
+				{ children... }
+			</main>
+			<script src="/static/js/htmx.min.js"></script>
+			<script src="/static/js/alpine.js"></script>
+		</body>
+	</html>
+}

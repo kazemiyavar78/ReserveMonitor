@@ -1,0 +1,327 @@
+package components
+
+import (
+	"fmt"
+	"reservetimeWeek/handler"
+)
+
+// Index صفحه اصلی برنامه هفتگی (جدول تخصص × روز/شیفت) و پنل تنظیمات TV را رندر می‌کند.
+// reserves: رزروها؛ takhsisList: ستون‌های تخصص؛ now: تاریخ «امروز» برای هایلایت؛ settings/B64/IP: شخصی‌سازی و کش.
+templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, takhsisList []string,
+ now string, settings handler.DisplaySettings, 
+ settingsB64 string, clientIP string , clinicName string) {
+	@Layout("برنامه حضوری پزشکان - طب پرداز",clinicName) {
+		<style>
+			#tv-top { max-height: calc(220px - var(--tv-table-stretch, 40) * 1.85px); overflow: hidden; }
+			#tv-footer { max-height: calc(52px - var(--tv-table-stretch, 40) * 0.22px); overflow: hidden; }
+		</style>
+		<div id="tv-settings-payload" class="hidden" data-settings-b64={ settingsB64 }></div>
+		<div
+			id="tv-root"
+			x-data={ fmt.Sprintf("tvDisplaySettings('%s')", settingsB64) }
+			x-init="boot()"
+			class="flex flex-col w-full h-[calc(100vh-56px)] p-2 md:p-3 bg-gradient-to-b from-cyan-50 via-slate-50 to-white"
+			style={ DisplayRootStyle(settings) }
+		>
+			<div class="flex-shrink-0 rounded-2xl border border-cyan-200 bg-gradient-to-l from-cyan-700 via-teal-700 to-emerald-700 text-white shadow-md px-3 py-2 mb-2">
+				<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+					<div>
+						<div class="text-sm md:text-lg font-extrabold tracking-tight">{ clinicName }</div>
+						<div class="text-[11px] md:text-xs text-cyan-100">سامانه اطلاع‌رسانی برنامه پزشکان</div>
+					</div>
+					<div class="flex items-center gap-3">
+						<div class="text-[11px] md:text-sm">
+							<span class="text-cyan-100">وب‌سایت:</span>
+							<a
+								class="font-semibold underline decoration-cyan-300/80 underline-offset-2 break-all"
+								x-bind:href="normalizedWebsiteAddress()"
+								x-text="settings.website_address || 'در تنظیمات وارد کنید'"
+								target="_blank"
+								rel="noopener noreferrer"
+							></a>
+						</div>
+						<div
+							x-show="hasWebsiteAddress()"
+							x-cloak
+							class="bg-white rounded-xl p-1.5 shadow-sm border border-cyan-100"
+							title="QR وب‌سایت درمانگاه"
+						>
+							<img
+								x-bind:src="qrCodeUrl()"
+								alt="QR Code Website"
+								class="w-16 h-16 md:w-20 md:h-20 rounded"
+							/>
+						</div>
+					</div>
+				</div>
+			</div>
+			// @tvLegend(clientIP)
+			@tvTable(reserves, takhsisList, now, settings)
+			<div id="tv-footer" class="flex-shrink-0 mt-1 text-[10px] md:text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-2 py-1">
+				خانه خالی یعنی پزشک ندارد.
+			</div>
+			<div class="flex-shrink-0 mt-2 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 px-3 py-2 shadow-sm">
+				<div class="flex items-center gap-2 text-[11px] md:text-sm">
+					<span class="font-bold text-amber-800 whitespace-nowrap">اطلاعیه</span>
+					<div class="h-5 w-px bg-amber-300"></div>
+					<span class="font-semibold text-amber-900 leading-5" x-text="currentTickerMessage"></span>
+				</div>
+			</div>
+			@tvSettingsPanel(takhsisList, settings)
+		</div>
+		<script>
+			// مدیریت تنظیمات صفحه TV با Alpine و HTMX
+			function tvDisplaySettings(settingsB64) {
+				return {
+					panelOpen: false,
+					clientIP: "{ clientIP }",
+					refreshTimerId: null,
+					tickerTimerId: null,
+					saveState: { ok: true, message: "" },
+					showReserveStats: true,
+					showFinishedReserves: true,
+					tickerText: "",
+					currentTickerIndex: 0,
+					currentTickerMessage: "",
+					settings: {
+						table_stretch: 40,
+						font_scale: 1,
+						hidden_specialties: [],
+						refresh_minutes: 0,
+						hide_reserve_stats: false,
+						hide_finished_reserves: false,
+						website_address: "",
+						ticker_messages: [],
+						ticker_interval_seconds: 6,
+					},
+					// شروع اولیه: خواندن از payload و اعمال در صفحه
+					boot() {
+						this.parsePayload(settingsB64);
+						this.syncToggleStatesFromSettings();
+						this.applyAll();
+					},
+					// خواندن تنظیمات اولیه base64
+					parsePayload(payload) {
+						if (!payload) return;
+						try {
+							const binary = atob(payload);
+							const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+							const parsed = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+							console.log(parsed);
+							this.settings = {
+								table_stretch: Number(parsed.table_stretch || 40),
+								font_scale: Number(parsed.font_scale || 1),
+								hidden_specialties: Array.isArray(parsed.hidden_specialties) ? parsed.hidden_specialties : [],
+								refresh_minutes: Number(parsed.refresh_minutes || 0),
+								hide_reserve_stats: Boolean(parsed.hide_reserve_stats),
+								hide_finished_reserves: Boolean(parsed.hide_finished_reserves),
+								website_address: String(parsed.website_address || ""),
+								ticker_messages: Array.isArray(parsed.ticker_messages) ? parsed.ticker_messages : [],
+								ticker_interval_seconds: Number(parsed.ticker_interval_seconds || 6),
+							};
+						} catch (_) {
+							// خطای parse را نادیده می‌گیریم و پیش‌فرض را نگه می‌داریم
+						}
+					},
+					// هماهنگ‌سازی چک‌باکس‌ها با state
+					syncToggleStatesFromSettings() {
+						this.showReserveStats = !this.settings.hide_reserve_stats;
+						this.showFinishedReserves = !this.settings.hide_finished_reserves;
+					},
+					// تبدیل وضعیت چک‌باکس‌ها به state ارسالی
+					syncToggleStates() {
+						this.settings.hide_reserve_stats = !this.showReserveStats;
+						this.settings.hide_finished_reserves = !this.showFinishedReserves;
+						this.applyAll();
+					},
+					// پروفایل‌های آماده برای شخصی‌سازی سریع‌تر
+					applyPreset(mode) {
+						if (mode === "compact") {
+							this.settings.table_stretch = 72;
+							this.settings.font_scale = 0.9;
+						}
+						if (mode === "readable") {
+							this.settings.table_stretch = 38;
+							this.settings.font_scale = 1.2;
+						}
+						this.applyAll();
+					},
+					// تغییر فونت با دکمه‌های ±
+					changeFont(delta) {
+						const value = Number(this.settings.font_scale || 1) + Number(delta || 0);
+						this.settings.font_scale = Math.min(1.6, Math.max(0.65, Math.round(value * 100) / 100));
+						this.applyAll();
+					},
+					// اعمال تمام تغییرات state روی UI
+					applyAll() {
+						const root = document.getElementById("tv-root");
+						if (root) {
+							const stretch = Math.min(100, Math.max(0, Number(this.settings.table_stretch || 0)));
+							const zoom = Math.min(1.6, Math.max(0.65, Number(this.settings.font_scale || 1)));
+							root.style.setProperty("--tv-table-stretch", String(stretch));
+							root.style.zoom = String(zoom);
+						}
+						this.applyHiddenSpecialties();
+						this.applyReserveStatsVisibility();
+						this.applyFinishedReservesVisibility();
+						this.setRefreshTimer();
+						this.syncTickerTextFromMessages();
+						this.resetTickerRotation();
+					},
+					// تبدیل آدرس سایت برای لینک‌پذیری امن
+					normalizedWebsiteAddress() {
+						const raw = (this.settings.website_address || "").trim();
+						if (!raw) return "#";
+						if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+						return `https://${raw}`;
+					},
+					// وجود آدرس سایت برای نمایش QR را بررسی می‌کند
+					hasWebsiteAddress() {
+						return String(this.settings.website_address || "").trim().length > 0;
+					},
+					// آدرس API تولید QRCode را برمی‌گرداند
+					qrCodeUrl() {
+						if (!this.hasWebsiteAddress()) return "";
+						const value = encodeURIComponent(this.settings.website_address.trim());
+						return `/api/display-settings/website-qrcode?value=${value}&t=${Date.now()}`;
+					},
+					// همگام‌سازی رشته textarea از آرایه پیام‌ها
+					syncTickerTextFromMessages() {
+						this.settings.ticker_messages = this.normalizeTickerMessages(this.settings.ticker_messages);
+						this.tickerText = (this.settings.ticker_messages || []).join("\n");
+					},
+					// همگام‌سازی آرایه پیام‌ها از textarea
+					syncTickerMessagesFromText() {
+						const lines = (this.tickerText || "").split("\n");
+						this.settings.ticker_messages = this.normalizeTickerMessages(lines);
+						this.applyAll();
+					},
+					// پاک‌سازی پیام‌ها از خطوط خالی و فاصله اضافی
+					normalizeTickerMessages(messages) {
+						if (!Array.isArray(messages)) return [];
+						return messages
+							.map((m) => String(m || "").trim())
+							.filter((m) => m.length > 0);
+					},
+					// شروع چرخش پیام‌های نوار تبلیغاتی
+					resetTickerRotation() {
+						if (this.tickerTimerId) {
+							clearInterval(this.tickerTimerId);
+							this.tickerTimerId = null;
+						}
+						const messages = this.normalizeTickerMessages(this.settings.ticker_messages);
+						this.settings.ticker_messages = messages;
+						if (!messages.length) {
+							this.currentTickerIndex = 0;
+							this.currentTickerMessage = "متن نوار تبلیغاتی را از تنظیمات وارد کنید.";
+							return;
+						}
+						const seconds = Math.min(30, Math.max(2, Number(this.settings.ticker_interval_seconds || 6)));
+						this.currentTickerIndex = this.currentTickerIndex % messages.length;
+						this.currentTickerMessage = messages[this.currentTickerIndex];
+						if (messages.length === 1) return;
+						this.tickerTimerId = setInterval(() => {
+							this.currentTickerIndex = (this.currentTickerIndex + 1) % messages.length;
+							this.currentTickerMessage = messages[this.currentTickerIndex];
+						}, seconds * 1000);
+					},
+					// اعمال مخفی‌سازی ستون تخصص‌ها
+					normalizeSpecialityName(value) {
+						return String(value || "")
+							.replaceAll("ي", "ی")
+							.replaceAll("ك", "ک")
+							// نیم‌فاصله و فاصله را یکسان می‌کنیم تا مقایسه دقیق شود.
+							.replaceAll("\u200c", " ")
+							.replaceAll("\u200d", " ")
+							.replace(/\s+/g, " ")
+							.trim();
+					},
+					// ورودی‌های تخصص مخفی را یکدست می‌کند تا اختلاف عربی/فارسی مشکل ایجاد نکند.
+					normalizeHiddenSpecialties() {
+						const normalized = (this.settings.hidden_specialties || [])
+							.map((name) => this.normalizeSpecialityName(name))
+							.filter((name) => name.length > 0);
+						this.settings.hidden_specialties = [...new Set(normalized)];
+					},
+					// لیست تخصص‌های مخفی را با نام‌های واقعی جدول همگام می‌کند تا چک‌باکس‌ها از ابتدا درست تیک بخورند.
+					reconcileHiddenSpecialtiesWithRenderedTable() {
+						this.normalizeHiddenSpecialties();
+						const canonicalByNormalized = new Map();
+						document.querySelectorAll("[data-speciality]").forEach((node) => {
+							const rawName = String(node.getAttribute("data-speciality") || "").trim();
+							if (!rawName) return;
+							const normalizedName = this.normalizeSpecialityName(rawName);
+							if (!canonicalByNormalized.has(normalizedName)) {
+								canonicalByNormalized.set(normalizedName, rawName);
+							}
+						});
+						this.settings.hidden_specialties = (this.settings.hidden_specialties || [])
+							.map((name) => canonicalByNormalized.get(this.normalizeSpecialityName(name)) || name)
+							.filter((name) => String(name || "").trim().length > 0);
+					},
+					applyHiddenSpecialties() {
+						this.reconcileHiddenSpecialtiesWithRenderedTable();
+						const hiddenSet = new Set(
+							(this.settings.hidden_specialties || []).map((name) => this.normalizeSpecialityName(name)),
+						);
+						document.querySelectorAll("[data-speciality]").forEach((node) => {
+							const name = this.normalizeSpecialityName(node.getAttribute("data-speciality") || "");
+							node.classList.toggle("hidden", hiddenSet.has(name));
+						});
+					},
+					// نمایش/مخفی کردن آمار کارت پزشک
+					applyReserveStatsVisibility() {
+						document.querySelectorAll(".tv-reserve-stats").forEach((node) => {
+							node.classList.toggle("hidden", this.settings.hide_reserve_stats);
+						});
+					},
+					// نمایش/مخفی کردن نوبت‌های تمام‌شده
+					applyFinishedReservesVisibility() {
+						document.querySelectorAll(".tv-reserve-finished").forEach((node) => {
+							node.classList.toggle("hidden", this.settings.hide_finished_reserves);
+						});
+					},
+					// زمان‌بندی رفرش خودکار صفحه
+					setRefreshTimer() {
+						if (this.refreshTimerId) {
+							clearInterval(this.refreshTimerId);
+							this.refreshTimerId = null;
+						}
+						const minutes = Number(this.settings.refresh_minutes || 0);
+						if (minutes <= 0) return;
+						this.refreshTimerId = setInterval(() => window.location.reload(), minutes * 60 * 1000);
+					},
+					// پردازش پاسخ ذخیره HTMX و اعمال تنظیمات نهایی سرور
+					onSaveResponse(event) {
+						const xhr = event.detail?.xhr;
+						if (!xhr) return;
+						if (xhr.status < 200 || xhr.status >= 300) {
+							this.saveState = { ok: false, message: "ذخیره تنظیمات انجام نشد." };
+							return;
+						}
+						try {
+							const payload = JSON.parse(xhr.responseText || "{}");
+							this.clientIP = payload.client_ip || this.clientIP;
+							this.settings = {
+								table_stretch: Number(payload.table_stretch || this.settings.table_stretch),
+								font_scale: Number(payload.font_scale || this.settings.font_scale),
+								hidden_specialties: Array.isArray(payload.hidden_specialties) ? payload.hidden_specialties : [],
+								refresh_minutes: Number(payload.refresh_minutes || 0),
+								hide_reserve_stats: Boolean(payload.hide_reserve_stats),
+								hide_finished_reserves: Boolean(payload.hide_finished_reserves),
+								website_address: String(payload.website_address || ""),
+								ticker_messages: Array.isArray(payload.ticker_messages) ? payload.ticker_messages : [],
+								ticker_interval_seconds: Number(payload.ticker_interval_seconds || 6),
+							};
+							this.syncToggleStatesFromSettings();
+							this.applyAll();
+							this.saveState = { ok: true, message: "تنظیمات با موفقیت ذخیره شد." };
+						} catch (_) {
+							this.saveState = { ok: false, message: "پاسخ سرور معتبر نبود." };
+						}
+					},
+				};
+			}
+		</script>
+	}
+}

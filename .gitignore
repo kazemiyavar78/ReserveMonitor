@@ -1,0 +1,16 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+
+# Go build / test
+*.test
+*.out
+go.work
+go.work.sum
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

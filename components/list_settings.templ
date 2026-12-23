@@ -1,0 +1,68 @@
+package components
+
+import (
+	"reservetimeWeek/handler"
+	"strconv"
+	"strings"
+)
+
+templ ListSettings(ips map[string]handler.DisplaySettings) {
+    @Layout("ویرایش تنظیمات IPها", "برنامه هفتگی پزشکان"){
+	<div class="container mx-auto p-4 space-y-3">
+		<h1 class="text-xl font-bold">ویرایش تنظیمات IPها</h1>
+		<p class="text-sm text-slate-600">هر ردیف را تغییر بده و روی ذخیره بزن. برای تخصص‌ها و پیام‌ها می‌توانی با Enter یا کاما جدا کنی.</p>
+		<table class="table-auto w-full text-sm border border-slate-200">
+			<thead class="bg-slate-100">
+				<tr>
+					<th class="p-2 border">IP</th>
+					<th class="p-2 border">TableStretch</th>
+					<th class="p-2 border">FontScale</th>
+					<th class="p-2 border">Refresh</th>
+					<th class="p-2 border">HideStats</th>
+					<th class="p-2 border">HideFinished</th>
+					<th class="p-2 border">Website</th>
+					<th class="p-2 border">HiddenSpecialties</th>
+					<th class="p-2 border">TickerMessages</th>
+					<th class="p-2 border">TickerSec</th>
+					<th class="p-2 border">عملیات</th>
+				</tr>
+			</thead>
+			<tbody>
+			for ip, ipSettings := range ips {
+				<tr class="align-top">
+					<form hx-put={ "/api/display-settings?target_ip=" + ip } hx-swap="none">
+						<td class="p-2 border font-mono">{ ip }</td>
+						<td class="p-2 border"><input class="w-20 border rounded p-1" type="number" min="0" max="100" name="table_stretch" value={ strconv.Itoa(ipSettings.TableStretch) }/></td>
+						<td class="p-2 border"><input class="w-20 border rounded p-1" type="number" min="0.65" max="1.6" step="0.05" name="font_scale" value={ strconv.FormatFloat(ipSettings.FontScale, 'f', 2, 64) }/></td>
+						<td class="p-2 border"><input class="w-20 border rounded p-1" type="number" name="refresh_minutes" value={ strconv.Itoa(ipSettings.RefreshMinutes) }/></td>
+						<td class="p-2 border">
+							<select class="border rounded p-1" name="hide_reserve_stats">
+								<option value="false" selected?={ !ipSettings.HideReserveStats }>false</option>
+								<option value="true" selected?={ ipSettings.HideReserveStats }>true</option>
+							</select>
+						</td>
+						<td class="p-2 border">
+							<select class="border rounded p-1" name="hide_finished_reserves">
+								<option value="false" selected?={ !ipSettings.HideFinishedReserves }>false</option>
+								<option value="true" selected?={ ipSettings.HideFinishedReserves }>true</option>
+							</select>
+						</td>
+						<td class="p-2 border"><input class="w-44 border rounded p-1" type="text" name="website_address" value={ ipSettings.WebsiteAddress }/></td>
+						<td class="p-2 border">
+							<textarea class="w-48 h-20 border rounded p-1" name="hidden_specialties_text">{ strings.Join(ipSettings.HiddenSpecialties, "\n") }</textarea>
+						</td>
+						<td class="p-2 border">
+							<textarea class="w-52 h-20 border rounded p-1" name="ticker_messages_text">{ strings.Join(ipSettings.TickerMessages, "\n") }</textarea>
+						</td>
+						<td class="p-2 border"><input class="w-16 border rounded p-1" type="number" min="2" max="30" name="ticker_interval_seconds" value={ strconv.Itoa(ipSettings.TickerIntervalSeconds) }/></td>
+						<td class="p-2 border">
+							<button class="bg-teal-600 text-white rounded px-3 py-1" type="submit">ذخیره</button>
+						</td>
+					</form>
+				</tr>
+			}
+			</tbody>
+		</table>
+	</div>
+    }
+}

@@ -1,0 +1,75 @@
+{
+  "192.168.1.52": {
+    "table_stretch": 40,
+    "font_scale": 1,
+    "hidden_specialties": [
+      "بينايي سنجي",
+      "فوق تخصص گوارش",
+      "دندانپزشكي",
+      "متخصص ارتوپدي",
+      "متخصص زنان و زايمان",
+      "متخصص داخلي",
+      "متخصص جراح مغزو اعصاب-ديسک و ستون فقرات",
+      "متخصص عفوني",
+      "متخصص قلب و عروق",
+      "متخصص داخلي مغز و اعصاب",
+      "متخصص پوست و مو",
+      "متخصص کليه و مجاري ادراري"
+    ],
+    "refresh_minutes": 0,
+    "hide_reserve_stats": false,
+    "hide_finished_reserves": false,
+    "website_address": "",
+    "ticker_messages": [
+      "به درمانگاه خوش آمدید.",
+      "برای نوبت‌دهی آنلاین به سایت درمانگاه مراجعه کنید."
+    ],
+    "ticker_interval_seconds": 6
+  },
+  "192.168.1.60": {
+    "table_stretch": 40,
+    "font_scale": 1,
+    "hidden_specialties": [
+      "بينايي سنجي",
+      "فوق تخصص گوارش",
+      "دندانپزشكي",
+      "متخصص ارتوپدي",
+      "متخصص زنان و زايمان",
+      "متخصص داخلي",
+      "متخصص جراح مغزو اعصاب-ديسک و ستون فقرات",
+      "متخصص عفوني",
+      "متخصص قلب و عروق",
+      "متخصص داخلي مغز و اعصاب",
+      "متخصص پوست و مو",
+      "متخصص کليه و مجاري ادراري"
+    ],
+    "refresh_minutes": 0,
+    "hide_reserve_stats": false,
+    "hide_finished_reserves": false,
+    "website_address": "",
+    "ticker_messages": [
+      "به درمانگاه خوش آمدید.",
+      "برای نوبت‌دهی آنلاین به سایت درمانگاه مراجعه کنید."
+    ],
+    "ticker_interval_seconds": 6
+  },
+  "::1": {
+    "table_stretch": 40,
+    "font_scale": 1,
+    "hidden_specialties": [
+      "دندانپزشكي",
+      "فوق تخصص گوارش",
+      "متخصص اعصاب و روان",
+      "متخصص پوست و مو",
+      "متخصص قلب و عروق",
+      "بينايي سنجي",
+      "متخصص اطفال و نوزادان"
+    ],
+    "refresh_minutes": 0,
+    "hide_reserve_stats": false,
+    "hide_finished_reserves": false,
+    "website_address": "",
+    "ticker_messages": [],
+    "ticker_interval_seconds": 6
+  }
+}
