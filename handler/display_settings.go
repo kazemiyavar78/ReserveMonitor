@@ -31,8 +31,17 @@ type DisplaySettings struct {
 	TickerIntervalSeconds int `json:"ticker_interval_seconds"`
 }
 
-// مسیر فایل کش تنظیمات (کلید = IP)
-const displaySettingsFile = "cache/display_settings.json"
+// مسیر فایل کش تنظیمات (کلید = IP)؛ در شروع برنامه نسبت به پوشه exe تنظیم می‌شود.
+var displaySettingsFile = filepath.Join("cache", "display_settings.json")
+
+// SetCacheDir پوشه کش را مشخص می‌کند تا فایل تنظیمات کنار فایل اجرایی باشد، نه cwd.
+func SetCacheDir(cacheDir string) {
+	displaySettingsMu.Lock()
+	defer displaySettingsMu.Unlock()
+	displaySettingsFile = filepath.Join(cacheDir, "display_settings.json")
+	settingsLoaded = false
+	displaySettingsDB = nil
+}
 
 var (
 	displaySettingsMu sync.Mutex
