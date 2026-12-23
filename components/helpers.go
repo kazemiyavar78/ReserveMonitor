@@ -2,6 +2,13 @@ package components
 
 import "reservetimeWeek/handler"
 
+// PageExtras داده‌های صفحه که به تنظیمات ذخیره‌شده وابسته نیست.
+type PageExtras struct {
+	AllColumns []string // همه ستون‌ها، برای انتخاب گروه دوم
+	ImageURL   string   // خالی یعنی تصویری آپلود نشده
+	IsAdmin    bool     // اجازه آپلود و حذف تصویر
+}
+
 // reserveTimeLabel shows only the start time when the end time is unknown (equal to start).
 func reserveTimeLabel(r handler.ReserveModel) string {
 	if r.OutTime == "" || r.OutTime == r.ReserveTime {

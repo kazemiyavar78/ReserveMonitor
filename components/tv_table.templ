@@ -18,6 +18,7 @@ templ tvTable(reserves []handler.ReserveModel, columns []string, now string, set
 							if settings.DisplayMode != handler.DisplayModeDepartment {
 								data-speciality={ column }
 							}
+							data-column={ column }
 						>
 							{ column } 
 						</th>
@@ -38,6 +39,7 @@ templ tvTable(reserves []handler.ReserveModel, columns []string, now string, set
 									if settings.DisplayMode != handler.DisplayModeDepartment {
 										data-speciality={ column }
 									}
+									data-column={ column }
 								>
 									for _, reserve := range reserves {
 										if reserve.Column == column && reserve.ReserveDate == row.Date && isReserveInShift(reserve, row.ShiftPart) {
@@ -59,7 +61,7 @@ templ tvTable(reserves []handler.ReserveModel, columns []string, now string, set
 
 // doctorCard renders a doctor reserve card inside a table cell.
 templ doctorCard(reserve handler.ReserveModel, now string, settings handler.DisplaySettings) {
-	<div class={ reserveCardClass(reserve) }>
+	<div class={ reserveCardClass(reserve) } data-card>
 		<div class="font-bold text-slate-800 text-[10px] leading-4 text-center break-words">{ reserve.DoctorFullName }</div>
 		if settings.DisplayMode == handler.DisplayModeDepartment {
 			<div class="text-[9px] md:text-[10px] text-cyan-800 text-center break-words">{ reserve.Speciality }</div>

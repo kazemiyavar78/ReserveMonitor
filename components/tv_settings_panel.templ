@@ -3,7 +3,7 @@ package components
 import "reservetimeWeek/handler"
 
 // tvSettingsPanel renders the floating settings button and panel.
-templ tvSettingsPanel(takhsisList []string, settings handler.DisplaySettings) {
+templ tvSettingsPanel(takhsisList []string, settings handler.DisplaySettings, page PageExtras) {
 	<button
 		type="button"
 		x-on:click="panelOpen = !panelOpen"
@@ -44,6 +44,51 @@ templ tvSettingsPanel(takhsisList []string, settings handler.DisplaySettings) {
 					<option value="specialty">تخصص</option>
 					<option value="department">بخش</option>
 				</select>
+			</div>
+			<input type="hidden" name="today_columns_only" x-model="settings.today_columns_only"/>
+			<input type="hidden" name="show_schedule_image" x-model="settings.show_schedule_image"/>
+			<input type="hidden" name="rotate_seconds" x-model="settings.rotate_seconds"/>
+			<template x-for="name in settings.second_group" :key="`group-${name}`">
+				<input type="hidden" name="second_group" :value="name"/>
+			</template>
+			<div class="rounded-xl border border-cyan-100 bg-cyan-50/40 p-2 space-y-2">
+				<label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+					<input type="checkbox" class="rounded border-slate-300" x-model="settings.today_columns_only"/>
+					<span>فقط ستون‌هایی که امروز پزشک دارند</span>
+				</label>
+				<div>
+					<label class="block text-xs font-semibold mb-1">گروه دوم (ستون‌های تیک‌خورده نوبتی در صفحه دوم می‌آیند)</label>
+					<div class="max-h-32 overflow-y-auto border border-slate-200 bg-white rounded-lg p-2 space-y-1">
+						for _, column := range page.AllColumns {
+							<label class="flex items-center gap-2 text-[11px] cursor-pointer">
+								<input type="checkbox" class="rounded border-slate-300" value={ column } x-model="settings.second_group"/>
+								<span class="break-words">{ column }</span>
+							</label>
+						}
+					</div>
+				</div>
+				<label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+					<input type="checkbox" class="rounded border-slate-300" x-model="settings.show_schedule_image"/>
+					<span>نمایش تصویر برنامه در چرخش</span>
+				</label>
+				<div>
+					<label class="block text-xs font-semibold mb-1">مدت هر صفحه</label>
+					<select class="w-full border border-slate-300 rounded-lg p-2 text-sm" x-model.number="settings.rotate_seconds">
+						<option value="10">۱۰ ثانیه</option>
+						<option value="20">۲۰ ثانیه</option>
+						<option value="30">۳۰ ثانیه</option>
+						<option value="60">۶۰ ثانیه</option>
+					</select>
+				</div>
+				if page.IsAdmin {
+					<div>
+						<label class="block text-xs font-semibold mb-1">تصویر برنامه (PNG یا JPG، برای همه مانیتورها)</label>
+						<input type="file" accept="image/png,image/jpeg" class="w-full text-[11px]" x-on:change="changeScheduleImage('POST', $event.target.files[0])"/>
+						if page.ImageURL != "" {
+							<button type="button" class="mt-1 rounded bg-rose-100 text-rose-700 px-2 py-0.5 text-[11px]" x-on:click="confirm('تصویر حذف شود؟') && changeScheduleImage('DELETE')">حذف تصویر</button>
+						}
+					</div>
+				}
 			</div>
 			<template x-for="spec in settings.hidden_specialties" :key="spec">
 				<input type="hidden" name="hidden_specialties" :value="spec"/>

@@ -114,3 +114,30 @@ func normalizeName(s string) string {
 	s = strings.NewReplacer("ي", "ی", "ك", "ک", "\u200c", " ", "\u200d", " ").Replace(s)
 	return strings.Join(strings.Fields(s), " ")
 }
+
+// TodayColumns فقط ستون‌هایی را نگه می‌دارد که در تاریخ today نوبت دارند.
+// اگر امروز هیچ نوبتی نباشد همه چیز برمی‌گردد تا تلویزیون خالی نماند.
+func TodayColumns(reserves []ReserveModel, columns []string, today string) ([]ReserveModel, []string) {
+	active := map[string]bool{}
+	for _, r := range reserves {
+		if r.ReserveDate == today {
+			active[r.Column] = true
+		}
+	}
+	if len(active) == 0 {
+		return reserves, columns
+	}
+	list := make([]ReserveModel, 0, len(reserves))
+	for _, r := range reserves {
+		if active[r.Column] {
+			list = append(list, r)
+		}
+	}
+	kept := make([]string, 0, len(active))
+	for _, column := range columns {
+		if active[column] {
+			kept = append(kept, column)
+		}
+	}
+	return list, kept
+}

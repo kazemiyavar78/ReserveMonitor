@@ -95,6 +95,13 @@ func (s *clinicState) cachedInfo() (cfgdll.CenterInfo, bool) {
 	return s.info, s.haveInfo
 }
 
+// settingsResponse پاسخ API تنظیمات نمایش.
+type settingsResponse struct {
+	handler.DisplaySettings
+	ClientIP string `json:"client_ip"`
+	TargetIP string `json:"target_ip,omitempty"`
+}
+
 // parseDisplaySettingsRequest ورودی درخواست c را می‌خواند و تنظیمات را به صورت DisplaySettings برمی‌گرداند.
 // ورودی: context درخواست؛ خروجی: تنظیمات معتبر یا خطا.
 func parseDisplaySettingsRequest(c *gin.Context) (handler.DisplaySettings, error) {
@@ -146,6 +153,14 @@ func parseDisplaySettingsRequest(c *gin.Context) (handler.DisplaySettings, error
 		}
 	}
 	body.TickerMessages = c.PostFormArray("ticker_messages")
+	body.TodayColumnsOnly = c.PostForm("today_columns_only") == "true"
+	body.ShowScheduleImage = c.PostForm("show_schedule_image") == "true"
+	body.SecondGroup = c.PostFormArray("second_group")
+	if v := c.PostForm("rotate_seconds"); v != "" {
+		if parsed, err := strconv.Atoi(v); err == nil {
+			body.RotateSeconds = parsed
+		}
+	}
 	body.HiddenSpecialties = c.PostFormArray("hidden_specialties")
 	// اگر ورودی آرایه‌ای ارسال نشده باشد، از متن چندخطی/کاما جدا استفاده می‌کنیم.
 	if len(body.HiddenSpecialties) == 0 {
@@ -183,7 +198,7 @@ func resolveTargetIPForUpdate(c *gin.Context) (string, error) {
 		return requesterIP, nil
 	}
 	// فقط لوکال اجازه تغییر تنظیمات IPهای دیگر را دارد.
-	if requesterIP != "::1" && requesterIP != "127.0.0.1" && requesterIP != "192.168.5.5" {
+	if !isAdminIP(requesterIP) {
 		return "", fmt.Errorf("unauthorized target_ip update")
 	}
 	return targetIP, nil
@@ -219,30 +234,22 @@ func buildWebsiteQRCodePNG(rawWebsite string, size int) ([]byte, error) {
 }
 
 // setupRouter موتور Gin، فایل‌های استاتیک، API تنظیمات نمایشگر (بر اساس IP) و صفحه اصلی را ثبت می‌کند.
-func setupRouter(state *clinicState, staticDir string) *gin.Engine {
+func setupRouter(state *clinicState, staticDir, cacheDir string) *gin.Engine {
 	r := gin.Default()
 
 	// پوشه استاتیک کنار فایل اجرایی
 	r.Static("/static", staticDir)
 
+	// بدون پروکسی مورد اعتماد، تا X-Forwarded-For نتواند آی‌پی مدیر را جعل کند.
+	if err := r.SetTrustedProxies(nil); err != nil {
+		log.Printf("تنظیم پروکسی‌ها ناموفق بود: %v", err)
+	}
+	registerScheduleImage(r, cacheDir)
+
 	// خواندن تنظیمات ذخیره‌شده برای IP درخواست‌کننده (برای اسکریپت تلویزیون)
 	r.GET("/api/display-settings", func(c *gin.Context) {
 		ip := c.ClientIP()
-		s := handler.GetDisplaySettingsForIP(ip)
-
-		c.JSON(http.StatusOK, gin.H{
-			"table_stretch":           s.TableStretch,
-			"font_scale":              s.FontScale,
-			"hidden_specialties":      s.HiddenSpecialties,
-			"refresh_minutes":         s.RefreshMinutes,
-			"hide_reserve_stats":      s.HideReserveStats,
-			"hide_finished_reserves":  s.HideFinishedReserves,
-			"website_address":         s.WebsiteAddress,
-			"ticker_messages":         s.TickerMessages,
-			"ticker_interval_seconds": s.TickerIntervalSeconds,
-			"display_mode":            s.DisplayMode,
-			"client_ip":               ip,
-		})
+		c.JSON(http.StatusOK, settingsResponse{DisplaySettings: handler.GetDisplaySettingsForIP(ip), ClientIP: ip})
 	})
 
 	// ذخیره تنظیمات نمایش در فایل کش با کلید IP
@@ -262,20 +269,7 @@ func setupRouter(state *clinicState, staticDir string) *gin.Engine {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{
-			"table_stretch":           saved.TableStretch,
-			"font_scale":              saved.FontScale,
-			"hidden_specialties":      saved.HiddenSpecialties,
-			"refresh_minutes":         saved.RefreshMinutes,
-			"hide_reserve_stats":      saved.HideReserveStats,
-			"hide_finished_reserves":  saved.HideFinishedReserves,
-			"website_address":         saved.WebsiteAddress,
-			"ticker_messages":         saved.TickerMessages,
-			"ticker_interval_seconds": saved.TickerIntervalSeconds,
-			"display_mode":            saved.DisplayMode,
-			"client_ip":               c.ClientIP(),
-			"target_ip":               targetIP,
-		})
+		c.JSON(http.StatusOK, settingsResponse{DisplaySettings: saved, ClientIP: c.ClientIP(), TargetIP: targetIP})
 	})
 
 	// getWebsiteQRCode تنظیمات IP را می‌خواند و در صورت داشتن آدرس سایت، تصویر QR آن را برمی‌گرداند.
@@ -328,8 +322,12 @@ func setupRouter(state *clinicState, staticDir string) *gin.Engine {
 		if displaySettings.HideFinishedReserves {
 			reserveMap = filterFinishedReserves(reserveMap)
 		}
+		page := components.PageExtras{AllColumns: columns, IsAdmin: isAdminIP(ip), ImageURL: scheduleImageURL(cacheDir)}
+		if displaySettings.TodayColumnsOnly {
+			reserveMap, columns = handler.TodayColumns(reserveMap, columns, Now)
+		}
 
-		component := components.Index(reserveMap, shiftsNames, takhsisList, columns, Now, displaySettings, settingsB64, ip, clinicName)
+		component := components.Index(reserveMap, shiftsNames, takhsisList, columns, Now, displaySettings, settingsB64, ip, clinicName, page)
 		component.Render(c.Request.Context(), c.Writer)
 	})
 
@@ -337,7 +335,7 @@ func setupRouter(state *clinicState, staticDir string) *gin.Engine {
 	r.GET("/api/display-settings/ip-settings", func(c *gin.Context) {
 		ip := c.ClientIP()
 		fmt.Println(ip)
-		if ip != "::1" && ip != "127.0.0.1" && ip != "192.168.5.5" {
+		if !isAdminIP(ip) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 			return
 		}
@@ -513,7 +511,7 @@ func main() {
 	defer cancel()
 	go maintainClinic(ctx, *cmsDir, state)
 
-	r := setupRouter(state, filepath.Join(baseDir, "static"))
+	r := setupRouter(state, filepath.Join(baseDir, "static"), filepath.Join(baseDir, "cache"))
 	if err := r.Run(":90"); err != nil {
 		log.Fatal("راه‌اندازی سرور ناموفق بود")
 	}

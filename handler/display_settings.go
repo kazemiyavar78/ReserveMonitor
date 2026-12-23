@@ -28,6 +28,14 @@ type DisplaySettings struct {
 	TickerIntervalSeconds int `json:"ticker_interval_seconds"`
 	// DisplayMode ستون‌های جدول را مشخص می‌کند: تخصص یا بخش.
 	DisplayMode string `json:"display_mode"`
+	// TodayColumnsOnly فقط ستون‌هایی را نشان می‌دهد که امروز پزشک دارند.
+	TodayColumnsOnly bool `json:"today_columns_only"`
+	// SecondGroup ستون‌هایی که در صفحه دوم چرخش نمایش داده می‌شوند؛ خالی یعنی بدون گروه دوم.
+	SecondGroup []string `json:"second_group"`
+	// RotateSeconds مدت نمایش هر صفحه چرخش (گروه اول، گروه دوم، تصویر برنامه).
+	RotateSeconds int `json:"rotate_seconds"`
+	// ShowScheduleImage تصویر آپلودشده برنامه را وارد چرخش می‌کند.
+	ShowScheduleImage bool `json:"show_schedule_image"`
 }
 
 // DefaultDisplaySettings مقدار پیش‌فرض قبل از هر شخصی‌سازی را برمی‌گرداند.
@@ -43,6 +51,8 @@ func DefaultDisplaySettings() DisplaySettings {
 		TickerMessages:        []string{"به درمانگاه خوش آمدید.", "برای نوبت‌دهی آنلاین به سایت درمانگاه مراجعه کنید."},
 		TickerIntervalSeconds: 6,
 		DisplayMode:           DisplayModeSpecialty,
+		SecondGroup:           []string{},
+		RotateSeconds:         20,
 	}
 }
 
@@ -57,6 +67,15 @@ func MarshalDisplaySettingsJSON(s DisplaySettings) ([]byte, error) {
 func normalizeDisplaySettings(s *DisplaySettings) {
 	if s.DisplayMode != DisplayModeDepartment {
 		s.DisplayMode = DisplayModeSpecialty
+	}
+	if s.SecondGroup == nil {
+		s.SecondGroup = []string{}
+	}
+	for i, item := range s.SecondGroup {
+		s.SecondGroup[i] = strings.TrimSpace(normalizeUTF8String(item))
+	}
+	if rotate := map[int]bool{10: true, 20: true, 30: true, 60: true}; !rotate[s.RotateSeconds] {
+		s.RotateSeconds = 20
 	}
 	if s.TableStretch < 0 {
 		s.TableStretch = 0

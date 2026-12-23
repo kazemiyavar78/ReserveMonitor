@@ -52,3 +52,18 @@ func TestSettingsStore(t *testing.T) {
 		t.Errorf("count = %d", n)
 	}
 }
+
+func TestTodayColumns(t *testing.T) {
+	reserves := []ReserveModel{
+		{Column: "a", ReserveDate: "1405/10/03"},
+		{Column: "b", ReserveDate: "1405/10/04"},
+		{Column: "a", ReserveDate: "1405/10/04"},
+	}
+	list, columns := TodayColumns(reserves, []string{"a", "b"}, "1405/10/03")
+	if len(list) != 2 || len(columns) != 1 || columns[0] != "a" {
+		t.Fatalf("got %v %v", list, columns)
+	}
+	if list, columns = TodayColumns(reserves, []string{"a", "b"}, "1405/10/09"); len(list) != 3 || len(columns) != 2 {
+		t.Fatalf("no reservation today must keep everything, got %v %v", list, columns)
+	}
+}

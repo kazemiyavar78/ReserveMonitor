@@ -9,13 +9,13 @@ import (
 // reserves: رزروها؛ takhsisList: ستون‌های تخصص؛ now: تاریخ «امروز» برای هایلایت؛ settings/B64/IP: شخصی‌سازی و کش.
 templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, takhsisList []string, columns []string,
  now string, settings handler.DisplaySettings, 
- settingsB64 string, clientIP string , clinicName string) {
+ settingsB64 string, clientIP string , clinicName string, page PageExtras) {
 	@Layout("برنامه حضوری پزشکان - طب پرداز",clinicName) {
 		<style>
 			#tv-top { max-height: calc(220px - var(--tv-table-stretch, 40) * 1.85px); overflow: hidden; }
 			#tv-footer { max-height: calc(52px - var(--tv-table-stretch, 40) * 0.22px); overflow: hidden; }
 		</style>
-		<div id="tv-settings-payload" class="hidden" data-settings-b64={ settingsB64 }></div>
+		<div id="tv-settings-payload" class="hidden" data-settings-b64={ settingsB64 } data-client-ip={ clientIP }></div>
 		<div
 			id="tv-root"
 			x-data={ fmt.Sprintf("tvDisplaySettings('%s')", settingsB64) }
@@ -57,6 +57,11 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 			</div>
 			// @tvLegend(clientIP)
 			@tvTable(reserves, columns, now, settings)
+			if settings.ShowScheduleImage && page.ImageURL != "" {
+				<div id="tv-image-page" class="flex-1 min-h-0 rounded-2xl border border-cyan-100 bg-white p-2" style="display:none">
+					<img src={ page.ImageURL } alt="برنامه پزشکان" class="w-full h-full object-contain"/>
+				</div>
+			}
 			<div id="tv-footer" class="flex-shrink-0 mt-1 text-[10px] md:text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-2 py-1">
 				خانه خالی یعنی پزشک ندارد.
 			</div>
@@ -67,14 +72,14 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 					<span class="font-semibold text-amber-900 leading-5" x-text="currentTickerMessage"></span>
 				</div>
 			</div>
-			@tvSettingsPanel(takhsisList, settings)
+			@tvSettingsPanel(takhsisList, settings, page)
 		</div>
 		<script>
 			// مدیریت تنظیمات صفحه TV با Alpine و HTMX
 			function tvDisplaySettings(settingsB64) {
 				return {
 					panelOpen: false,
-					clientIP: "{ clientIP }",
+					clientIP: document.getElementById("tv-settings-payload")?.dataset.clientIp || "",
 					refreshTimerId: null,
 					tickerTimerId: null,
 					saveState: { ok: true, message: "" },
@@ -94,8 +99,13 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 						ticker_messages: [],
 						ticker_interval_seconds: 6,
 						display_mode: "specialty",
+						today_columns_only: false,
+						second_group: [],
+						rotate_seconds: 20,
+						show_schedule_image: false,
 					},
-					renderedMode: "specialty",
+					rotateTimerId: null,
+					rotateIndex: 0,
 					// شروع اولیه: خواندن از payload و اعمال در صفحه
 					boot() {
 						this.parsePayload(settingsB64);
@@ -121,8 +131,11 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 								ticker_messages: Array.isArray(parsed.ticker_messages) ? parsed.ticker_messages : [],
 								ticker_interval_seconds: Number(parsed.ticker_interval_seconds || 6),
 								display_mode: String(parsed.display_mode || "specialty"),
+								today_columns_only: Boolean(parsed.today_columns_only),
+								second_group: Array.isArray(parsed.second_group) ? parsed.second_group : [],
+								rotate_seconds: Number(parsed.rotate_seconds || 20),
+								show_schedule_image: Boolean(parsed.show_schedule_image),
 							};
-							this.renderedMode = this.settings.display_mode;
 						} catch (_) {
 							// خطای parse را نادیده می‌گیریم و پیش‌فرض را نگه می‌داریم
 						}
@@ -171,6 +184,69 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 						this.setRefreshTimer();
 						this.syncTickerTextFromMessages();
 						this.resetTickerRotation();
+						this.startPageRotation();
+					},
+					// صفحه‌های چرخش: گروه اول، گروه دوم و تصویر برنامه. صفحه خالی کنار گذاشته می‌شود.
+					rotationPages() {
+						const second = new Set(this.settings.second_group || []);
+						const names = Array.from(document.querySelectorAll("th[data-column]"))
+							.filter((th) => !th.classList.contains("hidden"))
+							.map((th) => th.getAttribute("data-column"));
+						const groups = [names.filter((n) => !second.has(n)), names.filter((n) => second.has(n))];
+						const pages = groups.filter((g) => g.length > 0).map((g) => new Set(g));
+						if (document.getElementById("tv-image-page")) pages.push("image");
+						return pages;
+					},
+					showPage(page) {
+						const table = document.getElementById("tv-table-wrap");
+						const image = document.getElementById("tv-image-page");
+						if (!table) return;
+						table.style.display = page === "image" ? "none" : "";
+						if (image) image.style.display = page === "image" ? "" : "none";
+						if (page === "image") return;
+						table.querySelectorAll("[data-column]").forEach((node) => {
+							node.style.display = !page || page.has(node.getAttribute("data-column")) ? "" : "none";
+						});
+						// سطری که در این صفحه هیچ پزشکی ندارد نمایش داده نمی‌شود.
+						table.querySelectorAll("tbody tr").forEach((row) => {
+							const filled = Array.from(row.querySelectorAll("td[data-column]")).some(
+								(td) => td.style.display !== "none" && !td.classList.contains("hidden") && td.querySelector("[data-card]:not(.hidden)"),
+							);
+							row.style.display = filled ? "" : "none";
+						});
+					},
+					startPageRotation() {
+						if (this.rotateTimerId) {
+							clearInterval(this.rotateTimerId);
+							this.rotateTimerId = null;
+						}
+						const pages = this.rotationPages();
+						this.rotateIndex = this.rotateIndex % Math.max(1, pages.length);
+						this.showPage(pages[this.rotateIndex]);
+						if (pages.length < 2) return;
+						this.rotateTimerId = setInterval(() => {
+							this.rotateIndex = (this.rotateIndex + 1) % pages.length;
+							this.showPage(pages[this.rotateIndex]);
+						}, Number(this.settings.rotate_seconds || 20) * 1000);
+					},
+					// آپلود یا حذف تصویر برنامه (فقط سیستم مدیر).
+					async changeScheduleImage(method, file) {
+						const options = { method, headers: { "X-Requested-With": "fetch" } };
+						if (file) {
+							options.body = new FormData();
+							options.body.append("image", file);
+						}
+						try {
+							const response = await fetch("/api/schedule-image", options);
+							if (response.ok) {
+								window.location.reload();
+								return;
+							}
+							const payload = await response.json();
+							this.saveState = { ok: false, message: payload.error || "انجام نشد." };
+						} catch (_) {
+							this.saveState = { ok: false, message: "ارتباط با سرور برقرار نشد." };
+						}
 					},
 					// تبدیل آدرس سایت برای لینک‌پذیری امن
 					normalizedWebsiteAddress() {
@@ -303,32 +379,8 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 							this.saveState = { ok: false, message: "ذخیره تنظیمات انجام نشد." };
 							return;
 						}
-						try {
-							const payload = JSON.parse(xhr.responseText || "{}");
-							this.clientIP = payload.client_ip || this.clientIP;
-							this.settings = {
-								table_stretch: Number(payload.table_stretch || this.settings.table_stretch),
-								font_scale: Number(payload.font_scale || this.settings.font_scale),
-								hidden_specialties: Array.isArray(payload.hidden_specialties) ? payload.hidden_specialties : [],
-								refresh_minutes: Number(payload.refresh_minutes || 0),
-								hide_reserve_stats: Boolean(payload.hide_reserve_stats),
-								hide_finished_reserves: Boolean(payload.hide_finished_reserves),
-								website_address: String(payload.website_address || ""),
-								ticker_messages: Array.isArray(payload.ticker_messages) ? payload.ticker_messages : [],
-								ticker_interval_seconds: Number(payload.ticker_interval_seconds || 6),
-								display_mode: String(payload.display_mode || "specialty"),
-							};
-							// ستون‌های جدول در سرور ساخته می‌شوند؛ پس تغییر حالت یا ذخیره در حالت بخش نیاز به بارگذاری دوباره دارد.
-							if (this.settings.display_mode !== this.renderedMode || this.renderedMode === "department") {
-								window.location.reload();
-								return;
-							}
-							this.syncToggleStatesFromSettings();
-							this.applyAll();
-							this.saveState = { ok: true, message: "تنظیمات با موفقیت ذخیره شد." };
-						} catch (_) {
-							this.saveState = { ok: false, message: "پاسخ سرور معتبر نبود." };
-						}
+						// ستون‌ها و صفحه‌های چرخش در سرور ساخته می‌شوند؛ پس بعد از ذخیره صفحه دوباره بار می‌شود.
+						window.location.reload();
 					},
 				};
 			}
