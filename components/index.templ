@@ -101,7 +101,7 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 						display_mode: "specialty",
 						today_columns_only: false,
 						second_group: [],
-						rotate_seconds: 20,
+						rotate_seconds: 0,
 						show_schedule_image: false,
 					},
 					rotateTimerId: null,
@@ -133,7 +133,7 @@ templ Index(reserves []handler.ReserveModel, shiftNames map[string][]string, tak
 								display_mode: String(parsed.display_mode || "specialty"),
 								today_columns_only: Boolean(parsed.today_columns_only),
 								second_group: Array.isArray(parsed.second_group) ? parsed.second_group : [],
-								rotate_seconds: Number(parsed.rotate_seconds || 20),
+								rotate_seconds: Number(parsed.rotate_seconds || 0),
 								show_schedule_image: Boolean(parsed.show_schedule_image),
 							};
 						} catch (_) {

@@ -32,7 +32,7 @@ type DisplaySettings struct {
 	TodayColumnsOnly bool `json:"today_columns_only"`
 	// SecondGroup ستون‌هایی که در صفحه دوم چرخش نمایش داده می‌شوند؛ خالی یعنی بدون گروه دوم.
 	SecondGroup []string `json:"second_group"`
-	// RotateSeconds مدت نمایش هر صفحه چرخش (گروه اول، گروه دوم، تصویر برنامه).
+	// RotateSeconds مدت نمایش هر صفحه چرخش؛ ۰ یعنی پیش‌فرض.
 	RotateSeconds int `json:"rotate_seconds"`
 	// ShowScheduleImage تصویر آپلودشده برنامه را وارد چرخش می‌کند.
 	ShowScheduleImage bool `json:"show_schedule_image"`
@@ -52,7 +52,6 @@ func DefaultDisplaySettings() DisplaySettings {
 		TickerIntervalSeconds: 6,
 		DisplayMode:           DisplayModeSpecialty,
 		SecondGroup:           []string{},
-		RotateSeconds:         20,
 	}
 }
 
@@ -74,8 +73,8 @@ func normalizeDisplaySettings(s *DisplaySettings) {
 	for i, item := range s.SecondGroup {
 		s.SecondGroup[i] = strings.TrimSpace(normalizeUTF8String(item))
 	}
-	if rotate := map[int]bool{10: true, 20: true, 30: true, 60: true}; !rotate[s.RotateSeconds] {
-		s.RotateSeconds = 20
+	if s.RotateSeconds < 5 || s.RotateSeconds > 600 {
+		s.RotateSeconds = 0
 	}
 	if s.TableStretch < 0 {
 		s.TableStretch = 0

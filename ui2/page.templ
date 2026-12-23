@@ -1,0 +1,183 @@
+package ui2
+
+import (
+	"fmt"
+	"net/url"
+	"strconv"
+
+	"reservetimeWeek/handler"
+)
+
+// PageData ورودی صفحه نسخه ۲.
+type PageData struct {
+	ClinicName   string
+	Today        string // برچسب تاریخ امروز
+	Slides       []Slide
+	Settings     handler.DisplaySettings
+	SettingsJSON string
+	Seconds      int // مدت هر صفحه
+	Specialities []string
+	ImageURL     string
+	IsAdmin      bool
+	ClientIP     string
+}
+
+func sizeStyle(s Size) string {
+	return fmt.Sprintf("--row:%dpx;--head:%dpx;--gap:%dpx;--name:%dpx;--time:%dpx;--title:%dpx", s.Row, s.Head, s.Gap, s.Name, s.Time, s.Title)
+}
+
+func qrURL(website string) string {
+	return "/api/display-settings/website-qrcode?value=" + url.QueryEscape(website)
+}
+
+func ticker(messages []string) []string {
+	if len(messages) == 0 {
+		return []string{""}
+	}
+	return messages
+}
+
+templ Page(d PageData) {
+	<!DOCTYPE html>
+	<html lang="fa" dir="rtl">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>برنامه حضور پزشکان</title>
+			<link rel="stylesheet" href="/ui2/app.css"/>
+		</head>
+		<body>
+			<div id="stage" data-seconds={ strconv.Itoa(d.Seconds) } data-ticker-seconds={ strconv.Itoa(d.Settings.TickerIntervalSeconds) } data-settings={ d.SettingsJSON }>
+				<header>
+					<div class="title">
+						<h1>{ d.ClinicName }</h1>
+						<div id="heading">برنامه حضور پزشکان</div>
+					</div>
+					<div class="meta">
+						<div class="today">
+							<div>امروز { d.Today }</div>
+							<div id="position"></div>
+						</div>
+						<div id="clock"></div>
+						if d.Settings.WebsiteAddress != "" {
+							<img class="qr" src={ qrURL(d.Settings.WebsiteAddress) } alt="QR سایت درمانگاه"/>
+						}
+					</div>
+					<div id="progress"></div>
+				</header>
+				<main>
+					for _, s := range d.Slides {
+						<section class="slide" style={ sizeStyle(s.Size) } data-heading={ s.Heading } data-today={ strconv.FormatBool(s.Today) } data-part={ strconv.Itoa(s.Part) } data-parts={ strconv.Itoa(s.Parts) }>
+							for _, column := range s.Columns {
+								<div class="column">
+									for _, b := range column {
+										<div class="block">
+											<div class="head">
+												<span>{ b.Title }</span>
+												if b.Continued {
+													<small>ادامه</small>
+												}
+											</div>
+											for _, doc := range b.Doctors {
+												<div class={ "row", doc.Level }>
+													<div class="who">
+														<div class="name">{ doc.Name }</div>
+														if doc.Sub != "" {
+															<div class="sub">{ doc.Sub }</div>
+														}
+													</div>
+													if doc.Level == "full" {
+														<span class="time">تکمیل</span>
+													} else {
+														<span class="time" dir="ltr">{ doc.Time }</span>
+													}
+												</div>
+											}
+										</div>
+									}
+								</div>
+							}
+						</section>
+					}
+					if d.Settings.ShowScheduleImage && d.ImageURL != "" {
+						<section class="slide image" data-heading="برنامه ماهانه پزشکان">
+							<img src={ d.ImageURL } alt="برنامه پزشکان"/>
+						</section>
+					}
+					if len(d.Slides) == 0 && !(d.Settings.ShowScheduleImage && d.ImageURL != "") {
+						<section class="slide empty" data-heading="برنامه حضور پزشکان">در حال حاضر برنامه‌ای ثبت نشده است.</section>
+					}
+				</main>
+				<footer>
+					<div id="ticker">
+						for _, m := range ticker(d.Settings.TickerMessages) {
+							<span>{ m }</span>
+						}
+					</div>
+					<div class="legend">
+						if !d.Settings.HideReserveStats {
+							<span class="chip warn">رو به تکمیل</span>
+							<span class="chip full">تکمیل</span>
+						}
+						if d.Settings.WebsiteAddress != "" {
+							<span dir="ltr">{ d.Settings.WebsiteAddress }</span>
+						}
+					</div>
+				</footer>
+			</div>
+			@settingsPanel(d)
+			<script src="/ui2/app.js"></script>
+		</body>
+	</html>
+}
+
+templ settingsPanel(d PageData) {
+	<button type="button" id="open-settings" title="تنظیمات نمایش" aria-label="تنظیمات نمایش">⚙</button>
+	<form id="settings" hidden>
+		<div class="bar">
+			<strong>تنظیمات نمایشگر</strong>
+			<button type="button" id="close-settings">بستن</button>
+		</div>
+		<p>ذخیره برای این دستگاه: <span dir="ltr">{ d.ClientIP }</span></p>
+		<label>
+			نمایش بر اساس
+			<select name="display_mode">
+				<option value="specialty">تخصص</option>
+				<option value="department">بخش</option>
+			</select>
+		</label>
+		<label>
+			مدت هر صفحه (ثانیه؛ صفر یعنی پیش‌فرض سرور)
+			<input type="number" name="rotate_seconds" min="0" max="600"/>
+		</label>
+		<label class="check"><input type="checkbox" name="today_columns_only"/> فقط برنامه امروز</label>
+		<label class="check"><input type="checkbox" name="show_status"/> نمایش وضعیت ظرفیت</label>
+		<label class="check"><input type="checkbox" name="hide_finished_reserves"/> مخفی کردن نوبت‌های پایان‌یافته</label>
+		<label class="check"><input type="checkbox" name="show_schedule_image"/> نمایش تصویر برنامه در چرخش</label>
+		<fieldset>
+			<legend>تخصص‌های پنهان</legend>
+			for _, sp := range d.Specialities {
+				<label class="check"><input type="checkbox" name="hidden_specialties" value={ sp }/> { sp }</label>
+			}
+		</fieldset>
+		<label>
+			آدرس سایت
+			<input type="text" name="website_address" dir="ltr"/>
+		</label>
+		<label>
+			پیام‌های نوار پایین (هر خط یک پیام)
+			<textarea name="ticker_messages" rows="4"></textarea>
+		</label>
+		if d.IsAdmin {
+			<label>
+				تصویر برنامه (PNG یا JPG، برای همه مانیتورها)
+				<input type="file" id="image-file" accept="image/png,image/jpeg"/>
+			</label>
+			if d.ImageURL != "" {
+				<button type="button" id="delete-image">حذف تصویر</button>
+			}
+		}
+		<button type="submit" class="save">ذخیره</button>
+		<p id="message"></p>
+	</form>
+}

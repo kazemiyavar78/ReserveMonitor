@@ -68,7 +68,7 @@ func tvSettingsPanel(takhsisList []string, settings handler.DisplaySettings, pag
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></div><label class=\"flex items-center gap-2 text-xs font-semibold cursor-pointer\"><input type=\"checkbox\" class=\"rounded border-slate-300\" x-model=\"settings.show_schedule_image\"> <span>نمایش تصویر برنامه در چرخش</span></label><div><label class=\"block text-xs font-semibold mb-1\">مدت هر صفحه</label> <select class=\"w-full border border-slate-300 rounded-lg p-2 text-sm\" x-model.number=\"settings.rotate_seconds\"><option value=\"10\">۱۰ ثانیه</option> <option value=\"20\">۲۰ ثانیه</option> <option value=\"30\">۳۰ ثانیه</option> <option value=\"60\">۶۰ ثانیه</option></select></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></div><label class=\"flex items-center gap-2 text-xs font-semibold cursor-pointer\"><input type=\"checkbox\" class=\"rounded border-slate-300\" x-model=\"settings.show_schedule_image\"> <span>نمایش تصویر برنامه در چرخش</span></label><div><label class=\"block text-xs font-semibold mb-1\">مدت هر صفحه</label> <select class=\"w-full border border-slate-300 rounded-lg p-2 text-sm\" x-model.number=\"settings.rotate_seconds\"><option value=\"0\">پیش\u200cفرض (۲۰ ثانیه)</option> <option value=\"10\">۱۰ ثانیه</option> <option value=\"20\">۲۰ ثانیه</option> <option value=\"30\">۳۰ ثانیه</option> <option value=\"60\">۶۰ ثانیه</option></select></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -100,7 +100,7 @@ func tvSettingsPanel(takhsisList []string, settings handler.DisplaySettings, pag
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(sp)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/tv_settings_panel.templ`, Line: 135, Col: 18}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/tv_settings_panel.templ`, Line: 136, Col: 18}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -113,7 +113,7 @@ func tvSettingsPanel(takhsisList []string, settings handler.DisplaySettings, pag
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(sp)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/tv_settings_panel.templ`, Line: 139, Col: 37}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `components/tv_settings_panel.templ`, Line: 140, Col: 37}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {

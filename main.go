@@ -20,6 +20,7 @@ import (
 	"reservetimeWeek/database"
 	"reservetimeWeek/handler"
 	"reservetimeWeek/internal/cfgdll"
+	"reservetimeWeek/ui2"
 	"slices"
 
 	"github.com/gin-gonic/gin"
@@ -234,7 +235,7 @@ func buildWebsiteQRCodePNG(rawWebsite string, size int) ([]byte, error) {
 }
 
 // setupRouter موتور Gin، فایل‌های استاتیک، API تنظیمات نمایشگر (بر اساس IP) و صفحه اصلی را ثبت می‌کند.
-func setupRouter(state *clinicState, staticDir, cacheDir string) *gin.Engine {
+func setupRouter(state *clinicState, staticDir, cacheDir string, ui uiConfig) *gin.Engine {
 	r := gin.Default()
 
 	// پوشه استاتیک کنار فایل اجرایی
@@ -245,6 +246,7 @@ func setupRouter(state *clinicState, staticDir, cacheDir string) *gin.Engine {
 		log.Printf("تنظیم پروکسی‌ها ناموفق بود: %v", err)
 	}
 	registerScheduleImage(r, cacheDir)
+	r.StaticFS("/ui2", http.FS(ui2.Assets()))
 
 	// خواندن تنظیمات ذخیره‌شده برای IP درخواست‌کننده (برای اسکریپت تلویزیون)
 	r.GET("/api/display-settings", func(c *gin.Context) {
@@ -317,6 +319,16 @@ func setupRouter(state *clinicState, staticDir, cacheDir string) *gin.Engine {
 
 		ip := c.ClientIP()
 		displaySettings := handler.GetDisplaySettingsForIP(ip)
+
+		// ?ui=1 یا ?ui=2 برای دیدن نسخه دیگر بدون تغییر ENV.
+		version := ui.Version
+		if v := c.Query("ui"); v == "1" || v == "2" {
+			version, _ = strconv.Atoi(v)
+		}
+		if version == 2 {
+			renderV2(c, ui, displaySettings, reserveMap, takhsisList, clinicName, scheduleImageURL(cacheDir))
+			return
+		}
 		settingsB64 := components.EncodeSettingsB64(displaySettings)
 		reserveMap, columns := handler.ArrangeColumns(reserveMap, displaySettings)
 		if displaySettings.HideFinishedReserves {
@@ -505,13 +517,16 @@ func main() {
 	flag.Parse()
 
 	handler.SetCacheDir(filepath.Join(baseDir, "cache"))
+	loadDotEnv(filepath.Join(baseDir, ".env"))
+	ui := readUIConfig()
+	log.Printf("ظاهر نسخه %d", ui.Version)
 
 	state := &clinicState{}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go maintainClinic(ctx, *cmsDir, state)
 
-	r := setupRouter(state, filepath.Join(baseDir, "static"), filepath.Join(baseDir, "cache"))
+	r := setupRouter(state, filepath.Join(baseDir, "static"), filepath.Join(baseDir, "cache"), ui)
 	if err := r.Run(":90"); err != nil {
 		log.Fatal("راه‌اندازی سرور ناموفق بود")
 	}

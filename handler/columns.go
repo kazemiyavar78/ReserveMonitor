@@ -109,6 +109,9 @@ func sortReserves(list []ReserveModel) {
 	})
 }
 
+// NormalizeName همان normalizeName برای بسته‌های دیگر است.
+func NormalizeName(s string) string { return normalizeName(s) }
+
 // normalizeName تفاوت ی و ک عربی و فارسی و فاصله‌ها را برای مقایسه نام تخصص حذف می‌کند.
 func normalizeName(s string) string {
 	s = strings.NewReplacer("ي", "ی", "ك", "ک", "\u200c", " ", "\u200d", " ").Replace(s)

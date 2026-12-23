@@ -12,7 +12,7 @@ import (
 
 func TestScheduleImageUpload(t *testing.T) {
 	dir := t.TempDir()
-	router := setupRouter(&clinicState{}, t.TempDir(), dir)
+	router := setupRouter(&clinicState{}, t.TempDir(), dir, uiConfig{Version: 1})
 
 	upload := func(data []byte, remote, forwarded string) int {
 		var body bytes.Buffer
