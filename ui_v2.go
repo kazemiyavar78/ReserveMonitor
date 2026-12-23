@@ -13,6 +13,9 @@ import (
 	"reservetimeWeek/ui2"
 )
 
+// defaultSlideSeconds مدت هر صفحه تا وقتی در تنظیمات مانیتور عددی ذخیره نشده باشد.
+const defaultSlideSeconds = 20
+
 // renderV2 صفحه ظاهر جدید را می‌سازد.
 func renderV2(c *gin.Context, ui uiConfig, settings handler.DisplaySettings, reserves []handler.ReserveModel, specialities []string, clinicName, imageURL string) {
 	reserves, _ = handler.ArrangeColumns(reserves, settings)
@@ -25,7 +28,7 @@ func renderV2(c *gin.Context, ui uiConfig, settings handler.DisplaySettings, res
 	}
 	seconds := settings.RotateSeconds
 	if seconds == 0 {
-		seconds = ui.SlideSeconds
+		seconds = defaultSlideSeconds
 	}
 	slices.SortFunc(specialities, strings.Compare)
 

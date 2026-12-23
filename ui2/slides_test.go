@@ -75,3 +75,14 @@ func TestBuildSlidesShiftOrder(t *testing.T) {
 		t.Fatalf("today only: %d", len(got))
 	}
 }
+
+func TestBuildNav(t *testing.T) {
+	nav := BuildNav([]Slide{
+		{Key: "1405/10/03|0", Label: "پنج‌شنبه ۳ دی · صبح", Today: true},
+		{Key: "1405/10/03|0", Label: "پنج‌شنبه ۳ دی · صبح", Today: true},
+		{Key: "1405/10/05|1", Label: "شنبه ۵ دی · عصر"},
+	})
+	if len(nav) != 2 || !nav[0].Today || nav[0].Shifts[1].Key != "" || nav[1].Name != "شنبه" || nav[1].Shifts[0].Key != "" || nav[1].Shifts[1].Key != "1405/10/05|1" {
+		t.Fatalf("%+v", nav)
+	}
+}

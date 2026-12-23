@@ -65,9 +65,27 @@ templ Page(d PageData) {
 					</div>
 					<div id="progress"></div>
 				</header>
+				<nav id="week">
+					for _, day := range BuildNav(d.Slides) {
+						<div class={ "day", templ.KV("today", day.Today) }>
+							<div class="day-name">
+								<strong>{ day.Name }</strong>
+								<span>{ day.Date }</span>
+								if day.Today {
+									<em>امروز</em>
+								}
+							</div>
+							<div class="shifts">
+								for _, shift := range day.Shifts {
+									<div class={ "seg", templ.KV("none", shift.Key == "") } data-key={ shift.Key }>{ shift.Name }</div>
+								}
+							</div>
+						</div>
+					}
+				</nav>
 				<main>
 					for _, s := range d.Slides {
-						<section class="slide" style={ sizeStyle(s.Size) } data-heading={ s.Heading } data-today={ strconv.FormatBool(s.Today) } data-part={ strconv.Itoa(s.Part) } data-parts={ strconv.Itoa(s.Parts) }>
+						<section class="slide" style={ sizeStyle(s.Size) } data-heading={ s.Heading } data-key={ s.Key } data-label={ s.Label } data-today={ strconv.FormatBool(s.Today) } data-part={ strconv.Itoa(s.Part) } data-parts={ strconv.Itoa(s.Parts) }>
 							for _, column := range s.Columns {
 								<div class="column">
 									for _, b := range column {
@@ -100,7 +118,7 @@ templ Page(d PageData) {
 						</section>
 					}
 					if d.Settings.ShowScheduleImage && d.ImageURL != "" {
-						<section class="slide image" data-heading="برنامه ماهانه پزشکان">
+						<section class="slide image" data-heading="برنامه ماهانه پزشکان" data-label="برنامه ماهانه">
 							<img src={ d.ImageURL } alt="برنامه پزشکان"/>
 						</section>
 					}
@@ -109,6 +127,7 @@ templ Page(d PageData) {
 					}
 				</main>
 				<footer>
+					<div id="upcoming"></div>
 					<div id="ticker">
 						for _, m := range ticker(d.Settings.TickerMessages) {
 							<span>{ m }</span>
@@ -147,8 +166,8 @@ templ settingsPanel(d PageData) {
 			</select>
 		</label>
 		<label>
-			مدت هر صفحه (ثانیه؛ صفر یعنی پیش‌فرض سرور)
-			<input type="number" name="rotate_seconds" min="0" max="600"/>
+			مدت نمایش هر صفحه (ثانیه، از ۵ تا ۶۰۰)
+			<input type="number" name="rotate_seconds" min="5" max="600" required/>
 		</label>
 		<label class="check"><input type="checkbox" name="today_columns_only"/> فقط برنامه امروز</label>
 		<label class="check"><input type="checkbox" name="show_status"/> نمایش وضعیت ظرفیت</label>

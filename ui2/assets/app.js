@@ -7,6 +7,8 @@
   var form = document.getElementById("settings");
   var loadedAt = Date.now();
   var current = 0;
+  var segments = document.querySelectorAll(".seg[data-key]");
+  var deadline = 0;
 
   function fa(value) {
     return String(value).replace(/[0-9]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[d]; });
@@ -31,6 +33,22 @@
     var text = slides.length > 1 ? "صفحه " + fa(index + 1) + " از " + fa(slides.length) : "";
     if (parts > 1) text += " · بخش " + fa(s.dataset.part) + " از " + fa(parts);
     document.getElementById("position").textContent = text;
+    var following = slides[(index + 1) % slides.length];
+    var key = s.dataset.key;
+    // «بعدی» در نوار هفته اولین شیفتی است که با شیفت فعلی فرق دارد.
+    var nextKey = "";
+    for (var i = 1; i < slides.length && !nextKey; i++) {
+      var candidate = slides[(index + i) % slides.length].dataset.key;
+      if (candidate && candidate !== key) nextKey = candidate;
+    }
+    segments.forEach(function (seg) {
+      seg.classList.toggle("now", !!key && seg.dataset.key === key);
+      seg.classList.toggle("next", !!nextKey && seg.dataset.key === nextKey);
+      seg.parentNode.parentNode.classList.toggle("current", !!seg.parentNode.querySelector(".now"));
+    });
+    deadline = Date.now() + seconds * 1000;
+    nextLabel = following === s ? "" : key && following.dataset.key === key ? "ادامه همین شیفت" : following.dataset.label;
+    countdown();
     var bar = document.getElementById("progress");
     bar.style.transition = "none";
     bar.style.width = "0";
@@ -39,6 +57,12 @@
       bar.style.transition = "width " + seconds + "s linear";
       bar.style.width = "100%";
     }
+  }
+
+  var nextLabel = "";
+  function countdown() {
+    var left = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+    document.getElementById("upcoming").textContent = nextLabel ? "بعدی: " + nextLabel + " (" + fa(left) + " ثانیه)" : "";
   }
 
   // داده تازه در پایان هر دور گرفته می‌شود و فقط وقتی سرور جواب بدهد.
@@ -68,7 +92,7 @@
 
   function fill() {
     form.display_mode.value = settings.display_mode;
-    form.rotate_seconds.value = settings.rotate_seconds;
+    form.rotate_seconds.value = settings.rotate_seconds || seconds;
     checks.forEach(function (name) { form.elements[name].checked = settings[name]; });
     form.show_status.checked = !settings.hide_reserve_stats;
     form.querySelectorAll("[name=hidden_specialties]").forEach(function (box) {
@@ -127,4 +151,5 @@
   setInterval(nextMessage, (Number(stage.dataset.tickerSeconds) || 6) * 1000);
   show(0);
   setInterval(next, seconds * 1000);
+  setInterval(countdown, 500);
 })();

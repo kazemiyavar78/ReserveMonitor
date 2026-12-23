@@ -12,7 +12,7 @@ import (
 
 // ابعاد صحنه ۱۹۲۰×۱۰۸۰ است و مرورگر آن را به اندازه تلویزیون مقیاس می‌دهد؛ پس چیدمان اینجا حساب می‌شود.
 const (
-	columnHeight = 1080 - 124 - 64 - 40
+	columnHeight = 1080 - 96 - 96 - 64 - 32 // سربرگ، نوار هفته، پایین‌نویس و حاشیه
 	columnCount  = 4
 	departSub    = 24 // ارتفاع خط تخصص در حالت بخش
 	paged        = 2  // اندازه‌ای که وقتی شیفت در یک صفحه جا نشود استفاده می‌شود
@@ -44,6 +44,8 @@ type Block struct {
 // Slide یک صفحه چرخش.
 type Slide struct {
 	Heading     string
+	Key         string // شناسه شیفت در نوار هفته
+	Label       string // عنوان کوتاه برای «بعدی»
 	Today       bool
 	Part, Parts int
 	Size        Size
@@ -73,6 +75,38 @@ func dateLabel(date string) string {
 		return Digits(date)
 	}
 	return Digits(strconv.Itoa(day)) + " " + months[month-1]
+}
+
+// NavShift یک شیفت در نوار هفته؛ Key خالی یعنی برنامه‌ای برای نمایش ندارد.
+type NavShift struct{ Name, Key string }
+
+// NavDay یک روز در نوار هفته.
+type NavDay struct {
+	Name, Date string
+	Today      bool
+	Shifts     [2]NavShift
+}
+
+// BuildNav روزهای نوار بالای صفحه را از روی صفحه‌ها می‌سازد.
+func BuildNav(slides []Slide) []NavDay {
+	days := []NavDay{}
+	index := map[string]int{}
+	for _, s := range slides {
+		date, shift, _ := strings.Cut(s.Key, "|")
+		i, ok := index[date]
+		if !ok {
+			i = len(days)
+			index[date] = i
+			name, _, _ := strings.Cut(s.Label, " ")
+			days = append(days, NavDay{Name: name, Date: dateLabel(date), Today: s.Today, Shifts: [2]NavShift{{Name: "صبح"}, {Name: "عصر"}}})
+		}
+		n := 0
+		if shift == "1" {
+			n = 1
+		}
+		days[i].Shifts[n].Key = s.Key
+	}
+	return days
 }
 
 type shiftKey struct {
@@ -121,9 +155,9 @@ func BuildSlides(reserves []handler.ReserveModel, s handler.DisplaySettings, tod
 
 	slides := []Slide{}
 	for _, key := range keys {
-		shift := "صبح"
+		shift, order := "صبح", "0"
 		if key.afternoon {
-			shift = "عصر"
+			shift, order = "عصر", "1"
 		}
 		heading := days[key] + " " + dateLabel(key.date) + " · شیفت " + shift
 		blocks := makeBlocks(groups[key], byDepartment, s.HideReserveStats)
@@ -132,6 +166,8 @@ func BuildSlides(reserves []handler.ReserveModel, s handler.DisplaySettings, tod
 		for part := 0; part < parts; part++ {
 			slides = append(slides, Slide{
 				Heading: heading,
+				Key:     key.date + "|" + order,
+				Label:   days[key] + " " + dateLabel(key.date) + " · " + shift,
 				Today:   key.date == today,
 				Part:    part + 1,
 				Parts:   parts,
